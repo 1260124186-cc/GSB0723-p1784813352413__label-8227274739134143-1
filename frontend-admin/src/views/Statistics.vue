@@ -25,6 +25,59 @@
 
     <!-- 有数据时显示内容 -->
     <template v-else>
+      <!-- 停工窗口统计 -->
+      <div v-if="shutdownStats.length > 0" class="shutdown-section">
+        <h2 class="section-title">停工窗口隐患统计</h2>
+        <el-row :gutter="20">
+          <el-col :span="24">
+            <div class="card">
+              <el-table :data="shutdownStats" stripe>
+                <el-table-column prop="windowNo" label="窗口编号" width="220" />
+                <el-table-column prop="deviceName" label="装置" width="140" />
+                <el-table-column prop="totalCount" label="总数" width="80" align="center" />
+                <el-table-column prop="rectifyingCount" label="整改中" width="90" align="center">
+                  <template #default="{ row }">
+                    <el-tag type="warning" size="small">{{ row.rectifyingCount }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="recheckingCount" label="待复核" width="90" align="center">
+                  <template #default="{ row }">
+                    <el-tag type="danger" size="small">{{ row.recheckingCount }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="acceptingCount" label="待验收" width="90" align="center">
+                  <template #default="{ row }">
+                    <el-tag size="small">{{ row.acceptingCount }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="completedCount" label="已完成" width="90" align="center">
+                  <template #default="{ row }">
+                    <el-tag type="success" size="small">{{ row.completedCount }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="highRiskCount" label="高风险" width="90" align="center">
+                  <template #default="{ row }">
+                    <el-tag type="danger" size="small" effect="dark">{{ row.highRiskCount }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="overdueCount" label="逾期" width="80" align="center">
+                  <template #default="{ row }">
+                    <el-tag v-if="row.overdueCount > 0" type="danger" size="small">{{ row.overdueCount }}</el-tag>
+                    <span v-else class="text-muted">0</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="focusTrackCount" label="重点跟踪" width="100" align="center">
+                  <template #default="{ row }">
+                    <el-tag v-if="row.focusTrackCount > 0" type="warning" size="small" effect="dark">{{ row.focusTrackCount }}</el-tag>
+                    <span v-else class="text-muted">0</span>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+          </el-col>
+        </el-row>
+      </div>
+
       <!-- 核心指标卡片 -->
       <el-row :gutter="20" class="stat-cards">
         <el-col :span="6">
@@ -195,7 +248,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
-import { getDashboardStatistics } from '@/api/hazard'
+import { getDashboardStatistics, getShutdownStatistics } from '@/api/hazard'
 import dayjs from 'dayjs'
 
 // 加载状态
@@ -213,6 +266,8 @@ const stats = ref({
   closeDuration: {},
   trendList: []
 })
+
+const shutdownStats = ref([])
 
 // 图表引用
 const trendChartRef = ref(null)
@@ -277,18 +332,20 @@ const rectifyRateColor = computed(() => {
 async function loadData() {
   loading.value = true
   try {
-    const data = await getDashboardStatistics()
+    const [data, shutdownData] = await Promise.all([
+      getDashboardStatistics(),
+      getShutdownStatistics()
+    ])
     stats.value = data
+    shutdownStats.value = shutdownData || []
     console.log('统计大屏数据:', data)
 
-    // 渲染所有图表
     renderTrendChart()
     renderFactoryChart()
     renderTypeChart()
     renderSeverityChart()
     renderDurationChart()
 
-    // 更新时间
     currentTime.value = dayjs().format('YYYY-MM-DD HH:mm:ss')
   } catch (error) {
     console.error('加载统计数据失败:', error)
@@ -916,5 +973,30 @@ onUnmounted(() => {
       }
     }
   }
+}
+
+.shutdown-section {
+  margin-bottom: 20px;
+
+  .section-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: #333;
+    margin: 0 0 16px 0;
+    padding-left: 12px;
+    border-left: 4px solid #FF4D4F;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+}
+
+.text-muted {
+  color: #999;
+  font-size: 12px;
 }
 </style>

@@ -1,22 +1,27 @@
-<!-- 提交整改页面 -->
 <view class="container">
-  <!-- 隐患信息 -->
   <view class="card">
     <view class="card-title">隐患信息</view>
     <view class="info-row">
       <text class="label">隐患编号:</text>
       <text class="value">{{detail.hazardNo}}</text>
     </view>
+    <view class="info-row" wx:if="{{detail.windowNo}}">
+      <text class="label">停工窗口:</text>
+      <text class="value highlight">{{detail.windowNo}}</text>
+    </view>
     <view class="info-row">
       <text class="label">隐患描述:</text>
       <text class="value">{{detail.description}}</text>
     </view>
+    <view class="deadline-warning" wx:if="{{detail.deadlineText}}">
+      <text>⏰ 整改截止: {{detail.deadlineText}}</text>
+      <text class="overdue-tag" wx:if="{{detail.isOverdue === 1}}">已逾期</text>
+    </view>
   </view>
 
-  <!-- 整改说明 -->
   <view class="card">
     <view class="card-title">整改说明 <text class="required">*</text></view>
-    <textarea 
+    <textarea
       class="desc-input"
       placeholder="请详细描述整改措施和结果（至少10个字）..."
       value="{{rectifyDesc}}"
@@ -26,14 +31,34 @@
     <text class="word-count {{rectifyDesc.length < 10 ? 'warning' : ''}}">{{rectifyDesc.length}}/500（至少10字）</text>
   </view>
 
-  <!-- 整改图片 -->
+  <view class="card" wx:if="{{isShutdown}}">
+    <view class="card-title">整改前图片</view>
+    <view class="image-grid">
+      <view class="image-item" wx:for="{{beforeImages}}" wx:key="index">
+        <image
+          class="image-preview"
+          src="{{item.tempPath}}"
+          mode="aspectFill"
+        ></image>
+        <view class="image-loading" wx:if="{{item.uploading}}">
+          <text>上传中...</text>
+        </view>
+        <view class="image-delete" bindtap="deleteBeforeImage" data-index="{{index}}">×</view>
+      </view>
+      <view class="image-add" bindtap="chooseBeforeImage" wx:if="{{beforeImages.length < 9}}">
+        <text class="add-icon">+</text>
+        <text class="add-text">整改前</text>
+      </view>
+    </view>
+  </view>
+
   <view class="card">
-    <view class="card-title">整改后图片 <text class="required">*</text></view>
+    <view class="card-title">{{isShutdown ? '整改后图片' : '整改后图片'}} <text class="required">*</text></view>
     <view class="image-grid">
       <view class="image-item" wx:for="{{images}}" wx:key="index">
-        <image 
-          class="image-preview" 
-          src="{{item.tempPath}}" 
+        <image
+          class="image-preview"
+          src="{{item.tempPath}}"
           mode="aspectFill"
         ></image>
         <view class="image-loading" wx:if="{{item.uploading}}">
@@ -41,19 +66,18 @@
         </view>
         <view class="image-delete" bindtap="deleteImage" data-index="{{index}}">×</view>
       </view>
-      
+
       <view class="image-add" bindtap="chooseImage" wx:if="{{images.length < 9}}">
         <text class="add-icon">+</text>
-        <text class="add-text">添加图片</text>
+        <text class="add-text">{{isShutdown ? '整改后' : '添加图片'}}</text>
       </view>
     </view>
-    <text class="tip">请上传整改完成后的现场照片,以便对比</text>
+    <text class="tip">{{isShutdown ? '请上传整改完成后的现场照片，以便与整改前对比' : '请上传整改完成后的现场照片,以便对比'}}</text>
   </view>
 
-  <!-- 提交按钮 -->
   <view class="submit-section">
-    <button 
-      class="btn-primary" 
+    <button
+      class="btn-primary"
       bindtap="submit"
       disabled="{{submitting}}"
     >

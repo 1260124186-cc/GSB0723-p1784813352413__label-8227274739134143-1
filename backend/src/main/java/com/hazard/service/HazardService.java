@@ -2,105 +2,94 @@ package com.hazard.service;
 
 import com.hazard.common.PageResult;
 import com.hazard.dto.HazardSubmitDTO;
+import com.hazard.dto.MergeDecisionDTO;
 import com.hazard.dto.RectifyDTO;
+import com.hazard.dto.RecheckDTO;
 import com.hazard.dto.ReviewDTO;
-import com.hazard.vo.ApprovalRecordVO;
-import com.hazard.vo.DashboardStatisticsVO;
-import com.hazard.vo.HazardVO;
-import com.hazard.vo.StatisticsVO;
+import com.hazard.vo.*;
 
 import java.io.OutputStream;
+import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 隐患服务接口
- */
 public interface HazardService {
 
-    /**
-     * 提交隐患
-     */
     Long submit(HazardSubmitDTO dto);
 
-    /**
-     * 推送隐患
-     */
     void push(Long hazardId);
 
-    /**
-     * 指派整改人
-     */
     void assign(Long hazardId, Long assigneeId);
 
-    /**
-     * 提交整改
-     */
     void rectify(Long hazardId, RectifyDTO dto);
 
-    /**
-     * 复查
-     */
     void review(Long hazardId, ReviewDTO dto);
 
-    /**
-     * 验收
-     */
     void accept(Long hazardId, ReviewDTO dto);
 
-    /**
-     * 获取隐患详情
-     */
     HazardVO getDetail(Long hazardId);
 
-    /**
-     * 分页查询
-     */
     PageResult<HazardVO> getPage(Integer page, Integer size, Integer status, String keyword);
 
-    /**
-     * 查询用户相关隐患
-     */
     PageResult<HazardVO> getUserHazards(Long userId, Integer page, Integer size, Integer status);
 
-    /**
-     * 获取统计数据
-     */
     StatisticsVO getStatistics();
 
-    /**
-     * 导出Excel
-     */
     void exportExcel(OutputStream outputStream, Integer status, String keyword);
 
-    // ==================== 新增方法 ====================
-
-    /**
-     * 获取数据统计大屏数据
-     */
     DashboardStatisticsVO getDashboardStatistics();
 
-    /**
-     * 批量导出Excel
-     */
     void batchExportExcel(OutputStream outputStream, List<Long> hazardIds);
 
-    /**
-     * 批量指派整改人
-     */
     void batchAssign(List<Long> hazardIds, Long assigneeId);
 
-    /**
-     * 提交审批
-     */
     void submitApproval(Long hazardId);
 
-    /**
-     * 审批
-     */
     void approve(Long hazardId, Boolean passed, String remark);
 
-    /**
-     * 获取审批记录
-     */
     List<ApprovalRecordVO> getApprovalRecords(Long hazardId);
+
+    List<ShutdownWindowVO> getActiveShutdownWindows();
+
+    List<ShutdownWindowVO> getAllShutdownWindows();
+
+    ShutdownWindowVO createShutdownWindow(String deviceCode, LocalDateTime startTime, String description);
+
+    void closeShutdownWindow(Long windowId);
+
+    void recheck(Long hazardId, RecheckDTO dto);
+
+    List<RecheckRecordVO> getRecheckRecords(Long hazardId);
+
+    List<FollowUpVO> getFollowUps(Long hazardId);
+
+    PageResult<HazardVO> getPageExt(Integer page, Integer size, Integer status, String keyword,
+                                     String windowNo, String deviceCode, Integer areaLevel,
+                                     Integer isFocusTrack, Integer isOverdue, Integer isHighRisk,
+                                     Integer recordType, String startDate, String endDate);
+
+    void exportExcelExt(OutputStream outputStream, Integer status, String keyword,
+                        String windowNo, String deviceCode, Integer areaLevel,
+                        Integer isFocusTrack, Integer isOverdue, Integer isHighRisk,
+                        Integer recordType, String startDate, String endDate);
+
+    List<ShutdownStatisticsVO> getShutdownStatistics(String windowNo);
+
+    void refreshOverdueStatus();
+
+    void addFollowUp(Long mainHazardId, Long reporterId, String supplementaryDesc, List<String> imageUrls);
+
+    /**
+     * 处理合并判断请求（值班长操作）
+     */
+    void handleMergeDecision(MergeDecisionDTO dto);
+
+    /**
+     * 获取待合并判断列表
+     */
+    List<MergeRequestVO> getPendingMergeRequests(String windowNo);
+
+    /**
+     * 构建完整时间线
+     */
+    List<TimelineEventVO> buildTimeline(Long hazardId);
 }

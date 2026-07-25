@@ -30,6 +30,120 @@ public class Hazard implements Serializable {
     private String hazardNo;
 
     /**
+     * 记录类型
+     * 0: 普通隐患
+     * 1: 停工窗口主记录
+     * 2: 停工窗口跟进记录
+     */
+    private Integer recordType;
+
+    /**
+     * 关联停工窗口ID
+     */
+    private Long shutdownWindowId;
+
+    /**
+     * 停工窗口编号(冗余)
+     */
+    private String windowNo;
+
+    /**
+     * 装置简称(YLQ1/YLQ2/FCT/GY)
+     */
+    private String deviceCode;
+
+    /**
+     * 检查点位
+     */
+    private String checkPoint;
+
+    /**
+     * 区域等级
+     * 1: 甲类区域
+     * 2: 乙类区域
+     * 3: 丙类区域
+     * 4: 公用工程
+     */
+    private Integer areaLevel;
+
+    /**
+     * 停工隐患分类
+     * 1: 动火作业隔离不到位
+     * 2: 临时用电不规范
+     * 3: 盲板抽堵标识不一致
+     * 4: 受限空间监护缺失
+     */
+    private Integer shutdownCategory;
+
+    /**
+     * 是否高风险
+     * 0: 否
+     * 1: 是
+     */
+    private Integer isHighRisk;
+
+    /**
+     * 是否重点跟踪
+     * 0: 否
+     * 1: 是
+     */
+    private Integer isFocusTrack;
+
+    /**
+     * 主记录ID(跟进记录关联主记录)
+     */
+    private Long parentHazardId;
+
+    /**
+     * 整改截止时间
+     */
+    private java.time.LocalDateTime deadline;
+
+    /**
+     * 是否逾期
+     * 0: 否
+     * 1: 是
+     */
+    private Integer isOverdue;
+
+    /**
+     * 连续复查不通过次数
+     */
+    private Integer reviewFailCount;
+
+    /**
+     * 最近复核结果
+     * 0: 不通过
+     * 1: 通过
+     */
+    private Integer recheckResult;
+
+    /**
+     * 最近复核备注
+     */
+    private String recheckRemark;
+
+    /**
+     * 最近复核人ID
+     */
+    private Long recheckUserId;
+
+    /**
+     * 最近复核时间
+     */
+    private java.time.LocalDateTime recheckTime;
+
+    /**
+     * 48小时内复核不通过次数
+     */
+    private Integer recheckFailCount;
+
+    /**
+     * 最近一次复核不通过时间
+     */
+    private java.time.LocalDateTime lastRecheckFailTime;
+
+    /**
      * 上报人ID - 关联t_user表
      */
     private Long reporterId;

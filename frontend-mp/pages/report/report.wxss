@@ -495,3 +495,116 @@
   background: #E8E8E8;
   color: #999999;
 }
+
+.mode-toggle {
+  display: flex;
+  gap: 16rpx;
+  background: #F5F7FA;
+  border-radius: 12rpx;
+  padding: 8rpx;
+}
+
+.mode-btn {
+  flex: 1;
+  text-align: center;
+  padding: 20rpx 0;
+  border-radius: 8rpx;
+  font-size: 28rpx;
+  color: #666;
+  transition: all 0.3s;
+}
+
+.mode-btn.active {
+  background: #1890FF;
+  color: #fff;
+  font-weight: 600;
+}
+
+.mode-btn.active.shutdown {
+  background: linear-gradient(135deg, #FF4D4F 0%, #CF1322 100%);
+}
+
+.form-item {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #F5F5F5;
+}
+
+.form-item:last-child {
+  border-bottom: none;
+}
+
+.form-label {
+  width: 160rpx;
+  font-size: 28rpx;
+  color: #333;
+  flex-shrink: 0;
+}
+
+.picker-value {
+  flex: 1;
+  font-size: 28rpx;
+  color: #333;
+}
+
+.picker-value.placeholder {
+  color: #BBB;
+}
+
+.readonly-value {
+  flex: 1;
+  font-size: 28rpx;
+  color: #1890FF;
+}
+
+.form-input {
+  flex: 1;
+  font-size: 28rpx;
+  color: #333;
+}
+
+.deadline-tip {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 16rpx;
+  padding: 16rpx;
+  background: #FFF7E6;
+  border-radius: 8rpx;
+}
+
+.tip-icon {
+  font-size: 28rpx;
+}
+
+.tip-text {
+  font-size: 26rpx;
+  color: #D46B08;
+}
+
+.custom-hours-input {
+  flex: 1;
+  font-size: 28rpx;
+  color: #333;
+  background: #FAFAFA;
+  border: 2rpx solid #E8E8E8;
+  border-radius: 8rpx;
+  padding: 12rpx 16rpx;
+  margin-right: 12rpx;
+}
+
+.form-unit {
+  font-size: 26rpx;
+  color: #999;
+  flex-shrink: 0;
+}
+
+.custom-deadline-tip {
+  margin-top: 12rpx;
+  padding: 12rpx 16rpx;
+  background: #E6F7FF;
+  border-radius: 8rpx;
+  font-size: 24rpx;
+  color: #1890FF;
+}
