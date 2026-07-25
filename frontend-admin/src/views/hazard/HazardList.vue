@@ -79,6 +79,55 @@
             搜索
           </el-button>
           <el-button @click="handleReset">重置</el-button>
+          <el-button type="success" plain @click="handleExport">
+            <el-icon><Download /></el-icon>
+            导出当前筛选
+          </el-button>
+        </el-form-item>
+      </el-form>
+
+      <!-- 停工窗口筛选 -->
+      <el-divider content-position="left">
+        <el-switch v-model="shutdownFilterEnabled" active-text="停工窗口筛选" />
+      </el-divider>
+      <el-form v-if="shutdownFilterEnabled" :inline="true" :model="searchForm" class="shutdown-filters">
+        <el-form-item label="窗口编号">
+          <el-input v-model="searchForm.windowNo" placeholder="JG-YLQ1-..." clearable style="width: 200px" />
+        </el-form-item>
+        <el-form-item label="装置">
+          <el-select v-model="searchForm.deviceCode" placeholder="全部" clearable style="width: 150px">
+            <el-option v-for="item in deviceOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="区域">
+          <el-select v-model="searchForm.areaLevel" placeholder="全部" clearable style="width: 100px">
+            <el-option label="甲" value="甲" />
+            <el-option label="乙" value="乙" />
+            <el-option label="丙" value="丙" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="分类">
+          <el-select v-model="searchForm.shutdownCategory" placeholder="全部" clearable style="width: 200px">
+            <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="高风险">
+          <el-select v-model="searchForm.highRisk" placeholder="全部" clearable style="width: 100px">
+            <el-option label="是" :value="1" />
+            <el-option label="否" :value="0" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="重点跟踪">
+          <el-select v-model="searchForm.keyTrack" placeholder="全部" clearable style="width: 100px">
+            <el-option label="是" :value="1" />
+            <el-option label="否" :value="0" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="逾期">
+          <el-select v-model="searchForm.overdue" placeholder="全部" clearable style="width: 110px">
+            <el-option label="已逾期" :value="1" />
+            <el-option label="未逾期" :value="0" />
+          </el-select>
         </el-form-item>
       </el-form>
     </div>
@@ -162,6 +211,58 @@
           </template>
         </el-table-column>
 
+        <!-- 停工窗口列 -->
+        <el-table-column label="窗口编号" width="200">
+          <template #default="{ row }">
+            <span v-if="row.shutdownFlag === 1" class="window-no">{{ row.windowNo }}</span>
+            <span v-else class="text-placeholder">-</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="装置/点位" width="180">
+          <template #default="{ row }">
+            <div v-if="row.shutdownFlag === 1">
+              <div>{{ row.deviceName }}</div>
+              <div class="sub-text">{{ row.areaLevel }}类 · {{ row.checkPoint }}</div>
+            </div>
+            <span v-else class="text-placeholder">-</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="停工分类" width="170">
+          <template #default="{ row }">
+            <span v-if="row.shutdownFlag === 1">{{ row.shutdownCategoryName }}</span>
+            <span v-else class="text-placeholder">-</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="整改时限" width="200">
+          <template #default="{ row }">
+            <div v-if="row.rectifyDeadlineText">
+              <div :class="{ 'overdue-text': row.isOverdue === 1 && row.status !== 5 }">
+                {{ row.rectifyDeadlineText }}
+              </div>
+              <div class="deadline-source">
+                <el-tag size="small" :type="row.manualDeadline === 1 ? 'warning' : 'info'" effect="plain">
+                  {{ row.deadlineSourceText || '-' }}
+                </el-tag>
+                <span v-if="row.isOverdue === 1 && row.status !== 5" class="overdue-badge">
+                  逾期 {{ row.overdueDurationText }}
+                </span>
+              </div>
+            </div>
+            <span v-else class="text-placeholder">-</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="标记" width="130">
+          <template #default="{ row }">
+            <el-tag v-if="row.highRisk === 1" type="danger" size="small" effect="dark">高风险</el-tag>
+            <el-tag v-if="row.keyTrack === 1" type="warning" size="small" effect="dark">重点跟踪</el-tag>
+            <span v-if="row.highRisk !== 1 && row.keyTrack !== 1" class="text-placeholder">-</span>
+          </template>
+        </el-table-column>
+
         <el-table-column label="审批状态" width="100">
           <template #default="{ row }">
             <span :class="['approval-tag', getApprovalClass(row.approvalStatus)]">
@@ -176,7 +277,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleView(row)">
               查看详情
@@ -196,6 +297,14 @@
               @click="handleApprove(row)"
             >
               审批
+            </el-button>
+            <el-button
+              v-if="canRecheck(row)"
+              type="danger"
+              link
+              @click="handleRecheck(row)"
+            >
+              复核
             </el-button>
           </template>
         </el-table-column>
@@ -319,7 +428,8 @@ import {
   batchAssignHazards,
   submitApproval,
   approveHazard,
-  getApprovalRecords
+  getApprovalRecords,
+  recheckHazard
 } from '@/api/hazard'
 import { getUserList } from '@/api/user'
 import dayjs from 'dayjs'
@@ -336,8 +446,35 @@ const searchForm = reactive({
   hazardNo: '',
   status: null,
   severity: null,
-  factoryArea: null
+  factoryArea: null,
+  windowNo: '',
+  deviceCode: null,
+  areaLevel: null,
+  shutdownCategory: null,
+  highRisk: null,
+  keyTrack: null,
+  overdue: null,
+  shutdownOnly: 0
 })
+
+// 是否启用停工窗口筛选
+const shutdownFilterEnabled = ref(false)
+
+// 装置选项
+const deviceOptions = [
+  { label: '乙烯裂解一区(YLQ1)', value: 'YLQ1' },
+  { label: '乙烯裂解二区(YLQ2)', value: 'YLQ2' },
+  { label: '芳烃抽提(FCT)', value: 'FCT' },
+  { label: '公用工程(GY)', value: 'GY' }
+]
+
+// 停工分类选项
+const categoryOptions = [
+  { label: '动火作业隔离不到位', value: 'HOT_WORK' },
+  { label: '临时用电不规范', value: 'TEMP_ELEC' },
+  { label: '盲板抽堵标识不一致', value: 'BLIND_PLATE' },
+  { label: '受限空间监护缺失', value: 'CONFINED_SPACE' }
+]
 
 // 日期范围
 const dateRange = ref([])
@@ -350,7 +487,8 @@ const statusOptions = [
   { label: '待复查', value: 3 },
   { label: '待验收', value: 4 },
   { label: '已闭环', value: 5 },
-  { label: '已驳回', value: 6 }
+  { label: '已驳回', value: 6 },
+  { label: '待复核', value: 7 }
 ]
 
 // 严重度选项
@@ -417,10 +555,18 @@ async function loadData() {
     const params = {
       current: pagination.current,
       size: pagination.size,
-      hazardNo: searchForm.hazardNo || undefined,
+      keyword: searchForm.hazardNo || undefined,
       status: searchForm.status ?? undefined,
       severity: searchForm.severity ?? undefined,
       factoryArea: searchForm.factoryArea || undefined,
+      windowNo: searchForm.windowNo || undefined,
+      deviceCode: searchForm.deviceCode ?? undefined,
+      areaLevel: searchForm.areaLevel ?? undefined,
+      shutdownCategory: searchForm.shutdownCategory ?? undefined,
+      highRisk: searchForm.highRisk,
+      keyTrack: searchForm.keyTrack,
+      overdue: searchForm.overdue,
+      shutdownOnly: shutdownFilterEnabled.value ? 1 : (searchForm.shutdownOnly || undefined),
       startDate: dateRange.value?.[0] || undefined,
       endDate: dateRange.value?.[1] || undefined
     }
@@ -457,31 +603,34 @@ function handleReset() {
   searchForm.status = null
   searchForm.severity = null
   searchForm.factoryArea = null
+  searchForm.windowNo = ''
+  searchForm.deviceCode = null
+  searchForm.areaLevel = null
+  searchForm.shutdownCategory = null
+  searchForm.highRisk = null
+  searchForm.keyTrack = null
+  searchForm.overdue = null
+  searchForm.shutdownOnly = 0
+  shutdownFilterEnabled.value = false
   dateRange.value = []
   pagination.current = 1
   loadData()
 }
 
-// 导出
+// 导出(严格复用当前列表筛选条件, 与列表口径100%一致)
 async function handleExport() {
   try {
     ElMessage.info('正在导出...')
-
-    const params = {
-      keyword: searchForm.hazardNo || undefined,
-      status: searchForm.status ?? undefined
-    }
-
+    // 直接复用列表查询参数构造器, 不带分页 -> 导出全部匹配记录
+    const params = buildListQuery()
     const response = await exportHazards(params)
-
     const blob = new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `隐患列表_${dayjs().format('YYYYMMDD')}.xlsx`
+    link.download = `隐患列表_${dayjs().format('YYYYMMDD_HHmmss')}.xlsx`
     link.click()
     window.URL.revokeObjectURL(url)
-
     ElMessage.success('导出成功')
   } catch (error) {
     console.error('导出失败:', error)
@@ -570,6 +719,46 @@ function canApprove(row) {
   return approvalStatus === 1 || approvalStatus === 2
 }
 
+// 判断是否可以复核(停工高风险待复核)
+function canRecheck(row) {
+  return row.status === 7
+}
+
+// 复核
+async function handleRecheck(row) {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入复核意见（不通过时必填）', `复核【${row.hazardNo}】`, {
+      confirmButtonText: '复核通过',
+      cancelButtonText: '复核不通过',
+      distinguishCancelAndClose: true,
+      inputPlaceholder: '可填写复核意见',
+      inputType: 'textarea'
+    })
+    // 通过
+    await recheckHazard(row.id, true, value || '')
+    ElMessage.success('复核通过')
+    loadData()
+  } catch (action) {
+    if (action === 'cancel') {
+      // 不通过: 需要填写原因
+      try {
+        const { value: reason } = await ElMessageBox.prompt('请填写复核不通过原因（至少5个字）', '复核不通过', {
+          confirmButtonText: '确认退回整改',
+          cancelButtonText: '取消',
+          inputPlaceholder: '请说明不通过原因',
+          inputType: 'textarea',
+          inputValidator: (v) => !!v && v.trim().length >= 5
+        })
+        await recheckHazard(row.id, false, reason)
+        ElMessage.success('已退回整改')
+        loadData()
+      } catch (e) {
+        // cancelled
+      }
+    }
+  }
+}
+
 // 提交审批
 async function handleSubmitApproval(row) {
   try {
@@ -636,7 +825,8 @@ function getStatusText(status) {
     3: '待复查',
     4: '待验收',
     5: '已闭环',
-    6: '已驳回'
+    6: '已驳回',
+    7: '待复核'
   }
   return map[status] || '未知'
 }
@@ -650,7 +840,8 @@ function getStatusClass(status) {
     3: 'status-reviewing',
     4: 'status-accepting',
     5: 'status-closed',
-    6: 'status-rejected'
+    6: 'status-rejected',
+    7: 'status-rechecking'
   }
   return map[status] || ''
 }
@@ -924,5 +1115,53 @@ onMounted(() => {
     font-size: 13px;
     color: #999;
   }
+}
+
+/* ==================== 停工窗口扩展 ==================== */
+.shutdown-filters {
+  padding: 12px 16px;
+  background: #F0F7FF;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.window-no {
+  color: #1890ff;
+  font-weight: 600;
+  font-family: monospace;
+  font-size: 12px;
+}
+
+.sub-text {
+  font-size: 12px;
+  color: #999;
+  margin-top: 2px;
+}
+
+.overdue-text {
+  color: #FF4D4F;
+  font-weight: 600;
+}
+
+.overdue-badge {
+  color: #FF4D4F;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.deadline-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.status-rechecking {
+  background: #FFF2E8;
+  color: #FA541C;
+}
+
+.text-placeholder {
+  color: #ccc;
 }
 </style>

@@ -7,16 +7,27 @@
       <text class="label">隐患编号:</text>
       <text class="value">{{detail.hazardNo}}</text>
     </view>
+    <view class="info-row" wx:if="{{isShutdown}}">
+      <text class="label">窗口编号:</text>
+      <text class="value">{{detail.windowNo}}</text>
+    </view>
+    <view class="info-row" wx:if="{{isShutdown}}">
+      <text class="label">点位:</text>
+      <text class="value">{{detail.deviceName}} / {{detail.areaLevel}}类 / {{detail.checkPoint}}</text>
+    </view>
     <view class="info-row">
       <text class="label">隐患描述:</text>
       <text class="value">{{detail.description}}</text>
+    </view>
+    <view class="info-row highlight" wx:if="{{isHighRisk}}">
+      <text class="warn-text">高风险隐患: 整改提交后将进入"待复核"环节, 复核通过后方可验收。</text>
     </view>
   </view>
 
   <!-- 整改说明 -->
   <view class="card">
     <view class="card-title">整改说明 <text class="required">*</text></view>
-    <textarea 
+    <textarea
       class="desc-input"
       placeholder="请详细描述整改措施和结果（至少10个字）..."
       value="{{rectifyDesc}}"
@@ -26,22 +37,50 @@
     <text class="word-count {{rectifyDesc.length < 10 ? 'warning' : ''}}">{{rectifyDesc.length}}/500（至少10字）</text>
   </view>
 
-  <!-- 整改图片 -->
-  <view class="card">
+  <!-- 停工窗口: 整改前/后对比照片 -->
+  <block wx:if="{{isShutdown}}">
+    <view class="card">
+      <view class="card-title">整改前照片</view>
+      <view class="image-grid">
+        <view class="image-item" wx:for="{{beforeImages}}" wx:key="index">
+          <image class="image-preview" src="{{item.tempPath}}" mode="aspectFill"></image>
+          <view class="image-loading" wx:if="{{item.uploading}}"><text>上传中...</text></view>
+          <view class="image-delete" catchtap="deleteBeforeImage" data-index="{{index}}">×</view>
+        </view>
+        <view class="image-add" bindtap="chooseBeforeImage" wx:if="{{beforeImages.length < 9}}">
+          <text class="add-icon">+</text>
+          <text class="add-text">整改前</text>
+        </view>
+      </view>
+      <text class="tip">上传整改前现场照片, 用于前后对比(可选)</text>
+    </view>
+
+    <view class="card">
+      <view class="card-title">整改后照片 <text class="required">*</text></view>
+      <view class="image-grid">
+        <view class="image-item" wx:for="{{afterImages}}" wx:key="index">
+          <image class="image-preview" src="{{item.tempPath}}" mode="aspectFill"></image>
+          <view class="image-loading" wx:if="{{item.uploading}}"><text>上传中...</text></view>
+          <view class="image-delete" catchtap="deleteAfterImage" data-index="{{index}}">×</view>
+        </view>
+        <view class="image-add" bindtap="chooseAfterImage" wx:if="{{afterImages.length < 9}}">
+          <text class="add-icon">+</text>
+          <text class="add-text">整改后</text>
+        </view>
+      </view>
+      <text class="tip">请上传整改完成后的现场照片, 用于前后对比</text>
+    </view>
+  </block>
+
+  <!-- 普通隐患: 整改图片 -->
+  <view class="card" wx:else>
     <view class="card-title">整改后图片 <text class="required">*</text></view>
     <view class="image-grid">
       <view class="image-item" wx:for="{{images}}" wx:key="index">
-        <image 
-          class="image-preview" 
-          src="{{item.tempPath}}" 
-          mode="aspectFill"
-        ></image>
-        <view class="image-loading" wx:if="{{item.uploading}}">
-          <text>上传中...</text>
-        </view>
+        <image class="image-preview" src="{{item.tempPath}}" mode="aspectFill"></image>
+        <view class="image-loading" wx:if="{{item.uploading}}"><text>上传中...</text></view>
         <view class="image-delete" bindtap="deleteImage" data-index="{{index}}">×</view>
       </view>
-      
       <view class="image-add" bindtap="chooseImage" wx:if="{{images.length < 9}}">
         <text class="add-icon">+</text>
         <text class="add-text">添加图片</text>
@@ -52,11 +91,7 @@
 
   <!-- 提交按钮 -->
   <view class="submit-section">
-    <button 
-      class="btn-primary" 
-      bindtap="submit"
-      disabled="{{submitting}}"
-    >
+    <button class="btn-primary" bindtap="submit" disabled="{{submitting}}">
       {{submitting ? '提交中...' : '提交整改'}}
     </button>
   </view>

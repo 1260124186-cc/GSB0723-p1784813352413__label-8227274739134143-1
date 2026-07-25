@@ -1,15 +1,26 @@
 <template>
-  <!-- 隐患详情页面 -->
   <div class="page-container">
-    <!-- 返回按钮 -->
     <div class="page-header">
       <el-button @click="$router.back()">
         <el-icon><ArrowLeft /></el-icon>
         返回
       </el-button>
+      <el-button v-if="canRecheck" type="danger" @click="handleRecheck" style="margin-left: 12px">
+        高风险复核
+      </el-button>
     </div>
-    
+
     <div v-loading="loading" class="detail-container">
+      <!-- 顶部风险提示(停工高风险/重点跟踪/逾期) -->
+      <div v-if="detail.shutdownFlag === 1" class="shutdown-banner">
+        <el-tag v-if="detail.highRisk === 1" type="danger" effect="dark" size="large">高风险</el-tag>
+        <el-tag v-if="detail.keyTrack === 1" type="warning" effect="dark" size="large">重点跟踪</el-tag>
+        <el-tag v-if="detail.isOverdue === 1 && detail.status !== 5" type="danger" size="large">
+          已逾期 {{ detail.overdueDurationText }}
+        </el-tag>
+        <span class="window-label">停工窗口：{{ detail.windowNo }}</span>
+      </div>
+
       <!-- 基本信息卡片 -->
       <div class="card">
         <h3 class="card-title">基本信息</h3>
@@ -27,7 +38,67 @@
           <el-descriptions-item label="隐患描述" :span="3">{{ detail.description }}</el-descriptions-item>
         </el-descriptions>
       </div>
-      
+
+      <!-- 停工窗口信息 -->
+      <div v-if="detail.shutdownFlag === 1" class="card">
+        <h3 class="card-title">停工窗口信息</h3>
+        <el-descriptions :column="3" border>
+          <el-descriptions-item label="窗口编号">{{ detail.windowNo }}</el-descriptions-item>
+          <el-descriptions-item label="装置">{{ detail.deviceName }}</el-descriptions-item>
+          <el-descriptions-item label="区域等级">{{ detail.areaLevel }}类</el-descriptions-item>
+          <el-descriptions-item label="检查点位">{{ detail.checkPoint }}</el-descriptions-item>
+          <el-descriptions-item label="停工分类">{{ detail.shutdownCategoryName }}</el-descriptions-item>
+          <el-descriptions-item label="是否高风险">
+            <el-tag :type="detail.highRisk === 1 ? 'danger' : 'info'">{{ detail.highRisk === 1 ? '是' : '否' }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="整改时限">
+            <span :class="{ 'overdue-text': detail.isOverdue === 1 && detail.status !== 5 }">
+              {{ detail.rectifyDeadlineText || '-' }}
+            </span>
+            <el-tag
+              v-if="detail.rectifyDeadlineText"
+              size="small"
+              :type="detail.manualDeadline === 1 ? 'warning' : 'info'"
+              effect="plain"
+              style="margin-left: 8px"
+            >{{ detail.deadlineSourceText }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="是否重点跟踪">
+            <el-tag :type="detail.keyTrack === 1 ? 'warning' : 'info'">{{ detail.keyTrack === 1 ? '是' : '否' }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="跟进条数">{{ detail.followupCount || 0 }}</el-descriptions-item>
+        </el-descriptions>
+      </div>
+
+      <!-- 跟进列表 -->
+      <div v-if="detail.followups && detail.followups.length" class="card">
+        <h3 class="card-title">跟进补充上报 ({{ detail.followupCount }})</h3>
+        <el-timeline>
+          <el-timeline-item
+            v-for="f in detail.followups"
+            :key="f.id"
+            :timestamp="f.reportTimeText"
+            placement="top"
+          >
+            <div class="followup-block">
+              <div><strong>{{ f.reporterName }}</strong> 补充上报</div>
+              <div v-if="f.supplementDesc" class="followup-desc">{{ f.supplementDesc }}</div>
+              <div v-if="f.imageUrlList && f.imageUrlList.length" class="followup-imgs">
+                <el-image
+                  v-for="(img, idx) in f.imageUrlList"
+                  :key="idx"
+                  :src="img"
+                  :preview-src-list="f.imageUrlList"
+                  :initial-index="idx"
+                  fit="cover"
+                  class="followup-img"
+                />
+              </div>
+            </div>
+          </el-timeline-item>
+        </el-timeline>
+      </div>
+
       <!-- 上报图片 -->
       <div class="card">
         <h3 class="card-title">上报图片</h3>
@@ -44,7 +115,7 @@
           <div v-if="!reportImages.length" class="no-image">暂无图片</div>
         </div>
       </div>
-      
+
       <!-- AI分析结果 -->
       <div v-if="detail.aiAnalysis" class="card">
         <h3 class="card-title">AI分析结果</h3>
@@ -65,19 +136,9 @@
               </div>
             </div>
           </div>
-          <div v-else class="ai-no-detail">
-            <p>检测到安全隐患，风险等级：{{ getSeverityText(parsedAiAnalysis.severity) }}</p>
-          </div>
-        </div>
-        <div v-else-if="parsedAiAnalysis && !parsedAiAnalysis.hasHazard" class="ai-safe">
-          <el-icon class="safe-icon"><CircleCheck /></el-icon>
-          <span>未检测到明显安全隐患</span>
-        </div>
-        <div v-else class="ai-raw">
-          <pre class="ai-result">{{ formatAiAnalysisText(detail.aiAnalysis) }}</pre>
         </div>
       </div>
-      
+
       <!-- 关联法规 -->
       <div v-if="detail.regulations?.length" class="card">
         <h3 class="card-title">违反法规</h3>
@@ -88,7 +149,7 @@
           <el-table-column prop="category" label="分类" width="120" />
         </el-table>
       </div>
-      
+
       <!-- 整改信息 -->
       <div v-if="detail.rectifyDesc" class="card">
         <h3 class="card-title">整改信息</h3>
@@ -97,64 +158,99 @@
           <el-descriptions-item label="整改时间">{{ formatDate(detail.rectifyTime) }}</el-descriptions-item>
           <el-descriptions-item label="整改说明" :span="2">{{ detail.rectifyDesc }}</el-descriptions-item>
         </el-descriptions>
-        
-        <h4 class="sub-title">整改后图片</h4>
-        <div class="image-list">
-          <el-image
-            v-for="(img, index) in rectifyImages"
-            :key="index"
-            :src="img.imageUrl"
-            :preview-src-list="rectifyImages.map(i => i.imageUrl)"
-            :initial-index="index"
-            fit="cover"
-            class="image-item"
-          />
-          <div v-if="!rectifyImages.length" class="no-image">暂无图片</div>
-        </div>
+
+        <!-- 停工整改前后对比 -->
+        <template v-if="detail.shutdownFlag === 1">
+          <h4 class="sub-title" v-if="beforeRectifyImages.length">整改前</h4>
+          <div class="image-list" v-if="beforeRectifyImages.length">
+            <el-image
+              v-for="(img, index) in beforeRectifyImages"
+              :key="'b' + index"
+              :src="img.imageUrl"
+              :preview-src-list="beforeRectifyImages.map(i => i.imageUrl)"
+              :initial-index="index"
+              fit="cover"
+              class="image-item"
+            />
+          </div>
+          <h4 class="sub-title" v-if="afterRectifyImages.length">整改后</h4>
+          <div class="image-list" v-if="afterRectifyImages.length">
+            <el-image
+              v-for="(img, index) in afterRectifyImages"
+              :key="'a' + index"
+              :src="img.imageUrl"
+              :preview-src-list="afterRectifyImages.map(i => i.imageUrl)"
+              :initial-index="index"
+              fit="cover"
+              class="image-item"
+            />
+          </div>
+        </template>
+
+        <!-- 普通整改图片 -->
+        <template v-else>
+          <h4 class="sub-title">整改后图片</h4>
+          <div class="image-list">
+            <el-image
+              v-for="(img, index) in rectifyImages"
+              :key="index"
+              :src="img.imageUrl"
+              :preview-src-list="rectifyImages.map(i => i.imageUrl)"
+              :initial-index="index"
+              fit="cover"
+              class="image-item"
+            />
+            <div v-if="!rectifyImages.length" class="no-image">暂无图片</div>
+          </div>
+        </template>
       </div>
-      
-      <!-- 复查/验收信息 -->
-      <div v-if="detail.reviewUserId" class="card">
-        <h3 class="card-title">复查/验收信息</h3>
+
+      <!-- 复核信息(停工高风险) -->
+      <div v-if="detail.recheckStatus === 2 || detail.recheckStatus === 3" class="card">
+        <h3 class="card-title">复核信息</h3>
         <el-descriptions :column="2" border>
-          <el-descriptions-item label="复查人">{{ detail.reviewUserName }}</el-descriptions-item>
-          <el-descriptions-item label="复查时间">{{ formatDate(detail.reviewTime) }}</el-descriptions-item>
-          <el-descriptions-item label="复查结果">
-            <el-tag :type="detail.reviewResult === 1 ? 'success' : 'danger'">
-              {{ detail.reviewResult === 1 ? '通过' : '不通过' }}
+          <el-descriptions-item label="复核人">{{ detail.recheckUserName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="复核时间">{{ formatDate(detail.recheckTime) }}</el-descriptions-item>
+          <el-descriptions-item label="复核结论">
+            <el-tag :type="detail.recheckStatus === 2 ? 'success' : 'danger'">
+              {{ detail.lastRecheckResultText }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="复查备注">{{ detail.reviewRemark || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="备注">{{ detail.recheckRemark || '-' }}</el-descriptions-item>
         </el-descriptions>
       </div>
-      
-      <div v-if="detail.acceptUserId" class="card">
+
+      <!-- 复查/验收信息 -->
+      <div v-if="detail.reviewUserId || detail.acceptUserId" class="card">
+        <h3 class="card-title">复查/验收信息</h3>
         <el-descriptions :column="2" border>
-          <el-descriptions-item label="验收人">{{ detail.acceptUserName }}</el-descriptions-item>
-          <el-descriptions-item label="验收时间">{{ formatDate(detail.acceptTime) }}</el-descriptions-item>
-          <el-descriptions-item label="验收结果">
+          <el-descriptions-item v-if="detail.reviewUserId" label="复查人">{{ detail.reviewUserName }}</el-descriptions-item>
+          <el-descriptions-item v-if="detail.reviewUserId" label="复查时间">{{ formatDate(detail.reviewTime) }}</el-descriptions-item>
+          <el-descriptions-item v-if="detail.acceptUserId" label="验收人">{{ detail.acceptUserName }}</el-descriptions-item>
+          <el-descriptions-item v-if="detail.acceptUserId" label="验收时间">{{ formatDate(detail.acceptTime) }}</el-descriptions-item>
+          <el-descriptions-item v-if="detail.acceptResult != null" label="验收结果" :span="2">
             <el-tag :type="detail.acceptResult === 1 ? 'success' : 'danger'">
               {{ detail.acceptResult === 1 ? '通过' : '不通过' }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="验收备注">{{ detail.acceptRemark || '-' }}</el-descriptions-item>
         </el-descriptions>
       </div>
-      
-      <!-- 操作日志 -->
-      <div v-if="detail.logs?.length" class="card">
-        <h3 class="card-title">操作日志</h3>
+
+      <!-- 流转时间线 -->
+      <div v-if="detail.timeline && detail.timeline.length" class="card">
+        <h3 class="card-title">流转时间线</h3>
         <el-timeline>
           <el-timeline-item
-            v-for="log in detail.logs"
+            v-for="log in detail.timeline"
             :key="log.id"
-            :timestamp="formatDate(log.createTime)"
+            :timestamp="log.createTimeText"
             placement="top"
           >
             <div class="log-content">
+              <el-tag size="small" type="info" style="margin-right: 8px">{{ log.actionName }}</el-tag>
               <span class="log-user">{{ log.userName }}</span>
-              <span class="log-action">{{ log.content }}</span>
-              <span v-if="log.remark" class="log-remark">{{ log.remark }}</span>
+              <span class="log-action-txt">{{ log.content }}</span>
+              <div v-if="log.remark" class="log-remark">{{ log.remark }}</div>
             </div>
           </el-timeline-item>
         </el-timeline>
@@ -166,112 +262,46 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { getHazardDetail } from '@/api/hazard'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { getHazardDetail, recheckHazard } from '@/api/hazard'
 import dayjs from 'dayjs'
 
 const route = useRoute()
 
-// 加载状态
 const loading = ref(false)
-
-// 详情数据
 const detail = ref({})
 
-// 上报图片（type=1）
-const reportImages = computed(() => {
-  return (detail.value.images || []).filter(img => img.type === 1)
-})
+const reportImages = computed(() => (detail.value.images || []).filter(img => img.type === 1))
+const rectifyImages = computed(() => (detail.value.images || []).filter(img => img.type === 2))
+const beforeRectifyImages = computed(() => detail.value.beforeRectifyImages || [])
+const afterRectifyImages = computed(() => detail.value.afterRectifyImages || [])
 
-// 整改图片（type=2）
-const rectifyImages = computed(() => {
-  return (detail.value.images || []).filter(img => img.type === 2)
-})
+const canRecheck = computed(() => detail.value.status === 7)
 
-// 解析后的AI分析结果
 const parsedAiAnalysis = computed(() => {
   if (!detail.value.aiAnalysis) return null
   try {
     let result = detail.value.aiAnalysis
-    // 如果是字符串，尝试解析
     if (typeof result === 'string') {
-      // 尝试提取JSON部分
       const jsonMatch = result.match(/\{[\s\S]*\}/)
-      if (jsonMatch) {
-        result = JSON.parse(jsonMatch[0])
-      } else {
-        result = JSON.parse(result)
-      }
+      if (jsonMatch) result = JSON.parse(jsonMatch[0])
+      else result = JSON.parse(result)
     }
-    
-    console.log('解析后的AI分析结果:', result)
-    
-    // 确保hazards是数组
     const hazards = Array.isArray(result.hazards) ? result.hazards : []
-    
-    // 确保返回的对象有必要的字段
     return {
       hasHazard: result.hasHazard === true || hazards.length > 0,
       severity: result.severity || (hazards.length > 0 ? 'medium' : 'safe'),
-      hazards: hazards,
-      regulations: result.regulations || []
+      hazards
     }
   } catch (e) {
-    console.error('解析AI分析结果失败:', e)
     return null
   }
 })
 
-// 格式化AI分析结果为用户友好的文本
-function formatAiAnalysisText(json) {
-  try {
-    let result = json
-    if (typeof result === 'string') {
-      const jsonMatch = result.match(/\{[\s\S]*\}/)
-      if (jsonMatch) {
-        result = JSON.parse(jsonMatch[0])
-      } else {
-        result = JSON.parse(result)
-      }
-    }
-    
-    let text = ''
-    
-    if (result.hasHazard) {
-      text += `【风险等级】${getSeverityText(result.severity)}\n\n`
-      
-      if (result.hazards && result.hazards.length > 0) {
-        text += '【检测到的隐患】\n'
-        result.hazards.forEach((h, i) => {
-          text += `${i + 1}. ${h.title || '安全隐患'}\n`
-          if (h.description) text += `   描述：${h.description}\n`
-          if (h.suggestion) text += `   建议：${h.suggestion}\n`
-          text += '\n'
-        })
-      }
-      
-      if (result.regulations && result.regulations.length > 0) {
-        text += '【可能违反的法规】\n'
-        result.regulations.forEach((r, i) => {
-          text += `${i + 1}. ${r}\n`
-        })
-      }
-    } else {
-      text = '未检测到明显安全隐患'
-    }
-    
-    return text.trim()
-  } catch {
-    return json
-  }
-}
-
-// 加载详情
 async function loadDetail() {
   loading.value = true
-  
   try {
-    const id = route.params.id
-    detail.value = await getHazardDetail(id)
+    detail.value = await getHazardDetail(route.params.id)
   } catch (error) {
     console.error('加载详情失败:', error)
   } finally {
@@ -279,60 +309,65 @@ async function loadDetail() {
   }
 }
 
-// 获取状态文本
-function getStatusText(status) {
-  const map = {
-    0: '待处理',
-    1: '已推送',
-    2: '整改中',
-    3: '待复查',
-    4: '待验收',
-    5: '已闭环',
-    6: '已驳回'
+// 复核(后台)
+async function handleRecheck() {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入复核意见（不通过时必填）', `高风险复核【${detail.value.hazardNo}】`, {
+      confirmButtonText: '复核通过',
+      cancelButtonText: '复核不通过',
+      distinguishCancelAndClose: true,
+      inputType: 'textarea',
+      inputPlaceholder: '可填写复核意见'
+    })
+    await recheckHazard(detail.value.id, true, value || '')
+    ElMessage.success('复核通过')
+    loadDetail()
+  } catch (action) {
+    if (action === 'cancel') {
+      try {
+        const { value: reason } = await ElMessageBox.prompt('请填写复核不通过原因（至少5个字）', '复核不通过', {
+          confirmButtonText: '确认退回整改',
+          cancelButtonText: '取消',
+          inputType: 'textarea',
+          inputPlaceholder: '请说明不通过原因',
+          inputValidator: (v) => !!v && v.trim().length >= 5
+        })
+        await recheckHazard(detail.value.id, false, reason)
+        ElMessage.success('已退回整改')
+        loadDetail()
+      } catch (e) { /* cancelled */ }
+    }
   }
+}
+
+function getStatusText(status) {
+  const map = { 0: '待处理', 1: '已推送', 2: '整改中', 3: '待复查', 4: '待验收', 5: '已闭环', 6: '已驳回', 7: '待复核' }
   return map[status] || '未知'
 }
-
-// 获取状态样式类
 function getStatusClass(status) {
-  const map = {
-    0: 'status-pending',
-    1: 'status-pushed',
-    2: 'status-rectifying',
-    3: 'status-reviewing',
-    4: 'status-accepting',
-    5: 'status-closed',
-    6: 'status-rejected'
-  }
+  const map = { 0: 'status-pending', 1: 'status-pushed', 2: 'status-rectifying', 3: 'status-reviewing', 4: 'status-accepting', 5: 'status-closed', 6: 'status-rejected', 7: 'status-rechecking' }
   return map[status] || ''
 }
-
-// 获取严重程度文本
 function getSeverityText(severity) {
-  const map = {
-    'high': '高危',
-    'medium': '中危',
-    'low': '低危',
-    'safe': '安全'
-  }
-  return map[severity] || '未知'
+  return { high: '高危', medium: '中危', low: '低危', safe: '安全' }[severity] || '未知'
 }
-
-// 格式化日期
 function formatDate(date) {
   return date ? dayjs(date).format('YYYY-MM-DD HH:mm') : '-'
 }
 
-onMounted(() => {
-  loadDetail()
-})
+onMounted(loadDetail)
 </script>
 
 <style lang="scss" scoped>
+.page-header {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+}
+
 .detail-container {
   .card {
     margin-bottom: 20px;
-    
     .card-title {
       font-size: 16px;
       font-weight: 600;
@@ -341,7 +376,6 @@ onMounted(() => {
       padding-bottom: 12px;
       border-bottom: 1px solid #eee;
     }
-    
     .sub-title {
       font-size: 14px;
       font-weight: 500;
@@ -349,26 +383,38 @@ onMounted(() => {
       margin: 16px 0 12px;
     }
   }
-  
+
+  .shutdown-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    background: linear-gradient(90deg, #FFF1F0 0%, #FFF7E6 100%);
+    border-radius: 8px;
+    border-left: 4px solid #FF4D4F;
+    .window-label {
+      margin-left: auto;
+      font-size: 13px;
+      color: #666;
+      font-family: monospace;
+    }
+  }
+
+  .followup-block {
+    .followup-desc { margin-top: 6px; color: #666; }
+    .followup-imgs { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .followup-img { width: 80px; height: 80px; border-radius: 4px; }
+  }
+
   .image-list {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
-    
-    .image-item {
-      width: 120px;
-      height: 120px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    
-    .no-image {
-      color: #999;
-      font-size: 14px;
-    }
+    .image-item { width: 120px; height: 120px; border-radius: 8px; cursor: pointer; }
+    .no-image { color: #999; font-size: 14px; }
   }
-  
-  // 状态标签
+
   .status-tag {
     display: inline-block;
     padding: 4px 12px;
@@ -376,209 +422,26 @@ onMounted(() => {
     font-size: 12px;
     font-weight: 500;
   }
-  
-  .status-pending {
-    background: #FFF7E6;
-    color: #D46B08;
-  }
-  
-  .status-pushed {
-    background: #E6F7FF;
-    color: #1890FF;
-  }
-  
-  .status-rectifying {
-    background: #F9F0FF;
-    color: #722ED1;
-  }
-  
-  .status-reviewing {
-    background: #E6FFFB;
-    color: #13C2C2;
-  }
-  
-  .status-accepting {
-    background: #FFFBE6;
-    color: #D48806;
-  }
-  
-  .status-closed {
-    background: #F6FFED;
-    color: #52C41A;
-  }
-  
-  .status-rejected {
-    background: #FFF1F0;
-    color: #FF4D4F;
-  }
-  
-  // AI分析结果样式
+  .status-pending { background: #FFF7E6; color: #D46B08; }
+  .status-pushed { background: #E6F7FF; color: #1890FF; }
+  .status-rectifying { background: #F9F0FF; color: #722ED1; }
+  .status-reviewing { background: #E6FFFB; color: #13C2C2; }
+  .status-accepting { background: #FFFBE6; color: #D48806; }
+  .status-closed { background: #F6FFED; color: #52C41A; }
+  .status-rejected { background: #FFF1F0; color: #FF4D4F; }
+  .status-rechecking { background: #FFF2E8; color: #FA541C; }
+
+  .overdue-text { color: #FF4D4F; font-weight: 600; }
+
   .ai-result-content {
-    .ai-severity {
-      margin-bottom: 16px;
-      
-      .label {
-        color: #666;
-        margin-right: 8px;
-      }
-      
-      .severity-tag {
-        display: inline-block;
-        padding: 4px 12px;
-        border-radius: 12px;
-        font-size: 12px;
-        font-weight: 500;
-        
-        &.high {
-          background: #FFF1F0;
-          color: #FF4D4F;
-        }
-        
-        &.medium {
-          background: #FFF7E6;
-          color: #FA8C16;
-        }
-        
-        &.low {
-          background: #FFFBE6;
-          color: #D48806;
-        }
-        
-        &.safe {
-          background: #F6FFED;
-          color: #52C41A;
-        }
-      }
-    }
-    
-    .ai-hazards {
-      .hazard-item {
-        background: #F9F0FF;
-        border-radius: 8px;
-        padding: 16px;
-        margin-bottom: 12px;
-        border-left: 4px solid #722ED1;
-        
-        &:last-child {
-          margin-bottom: 0;
-        }
-        
-        .hazard-header {
-          display: flex;
-          align-items: center;
-          margin-bottom: 8px;
-          
-          .hazard-index {
-            width: 24px;
-            height: 24px;
-            background: #722ED1;
-            color: #fff;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 12px;
-            margin-right: 8px;
-          }
-          
-          .hazard-title {
-            font-weight: 600;
-            color: #333;
-          }
-        }
-        
-        .hazard-desc {
-          color: #666;
-          font-size: 14px;
-          line-height: 1.6;
-          margin-bottom: 8px;
-          padding-left: 32px;
-        }
-        
-        .hazard-suggestion {
-          background: #F6FFED;
-          padding: 12px;
-          border-radius: 6px;
-          margin-left: 32px;
-          font-size: 13px;
-          color: #52C41A;
-          
-          .suggestion-label {
-            font-weight: 500;
-          }
-        }
-      }
-    }
+    .ai-severity { margin-bottom: 16px; .severity-tag { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; &.high { background: #FFF1F0; color: #FF4D4F; } &.medium { background: #FFF7E6; color: #FA8C16; } &.low { background: #FFFBE6; color: #D48806; } } }
+    .hazard-item { background: #F9F0FF; border-radius: 8px; padding: 12px; margin-bottom: 8px; border-left: 4px solid #722ED1; .hazard-header { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; .hazard-index { width: 22px; height: 22px; background: #722ED1; color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; } .hazard-title { font-weight: 600; } } .hazard-desc { color: #666; font-size: 14px; padding-left: 30px; } }
   }
-  
-  .ai-safe {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 40px;
-    background: #F6FFED;
-    border-radius: 8px;
-    color: #52C41A;
-    font-size: 16px;
-    
-    .safe-icon {
-      font-size: 24px;
-      margin-right: 8px;
-    }
-  }
-  
-  .ai-no-detail {
-    padding: 16px;
-    background: #FFF7E6;
-    border-radius: 8px;
-    color: #D46B08;
-    font-size: 14px;
-    
-    p {
-      margin: 0;
-    }
-  }
-  
-  .ai-raw {
-    .ai-result {
-      background: #f5f7fa;
-      padding: 16px;
-      border-radius: 8px;
-      font-size: 13px;
-      line-height: 1.6;
-      white-space: pre-wrap;
-      word-break: break-word;
-      margin: 0;
-    }
-  }
-  
-  .ai-result {
-    background: #f5f7fa;
-    padding: 16px;
-    border-radius: 8px;
-    font-size: 13px;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  
+
   .log-content {
-    .log-user {
-      font-weight: 500;
-      color: #1890ff;
-      margin-right: 8px;
-    }
-    
-    .log-action {
-      color: #333;
-    }
-    
-    .log-remark {
-      display: block;
-      color: #999;
-      font-size: 13px;
-      margin-top: 4px;
-    }
+    .log-user { color: #1890ff; font-weight: 500; margin-right: 8px; }
+    .log-action-txt { color: #333; }
+    .log-remark { margin-top: 4px; color: #999; font-size: 13px; }
   }
 }
 </style>

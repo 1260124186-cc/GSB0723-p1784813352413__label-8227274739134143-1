@@ -495,3 +495,121 @@
   background: #E8E8E8;
   color: #999999;
 }
+
+/* ==================== 停工窗口扩展 ==================== */
+.shutdown-section {
+  border-left: 6rpx solid #1890ff;
+}
+
+.shutdown-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16rpx 0 24rpx;
+  border-bottom: 1rpx dashed #eeeeee;
+  margin-bottom: 16rpx;
+}
+
+.switch-label {
+  font-size: 30rpx;
+  color: #333;
+  font-weight: 500;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #f5f5f5;
+}
+
+.form-label {
+  width: 180rpx;
+  font-size: 28rpx;
+  color: #666;
+  flex-shrink: 0;
+}
+
+.form-input {
+  flex: 1;
+  font-size: 28rpx;
+  color: #333;
+}
+
+.form-picker {
+  flex: 1;
+  font-size: 28rpx;
+  color: #1890ff;
+}
+
+.shutdown-tip {
+  margin-top: 20rpx;
+  padding: 16rpx;
+  background: #E6F7FF;
+  border-radius: 8rpx;
+  font-size: 24rpx;
+  color: #1890ff;
+  line-height: 1.6;
+}
+
+.deadline-picker {
+  flex: 1;
+  display: flex;
+  gap: 16rpx;
+}
+
+.picker-value {
+  display: inline-block;
+  padding: 10rpx 20rpx;
+  background: #F5F7FA;
+  border-radius: 8rpx;
+  font-size: 26rpx;
+  color: #1890ff;
+}
+
+.deadline-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10rpx 0 6rpx 180rpx;
+}
+
+.deadline-source {
+  font-size: 22rpx;
+  color: #999;
+}
+.source-label { margin-right: 6rpx; }
+.source-value {
+  font-weight: 600;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+}
+.source-value.auto { background: #E6F7FF; color: #1890ff; }
+.source-value.manual { background: #FFF7E6; color: #FA8C16; }
+.source-hint {
+  margin-left: 10rpx;
+  color: #bbb;
+}
+.reset-btn {
+  font-size: 22rpx;
+  color: #1890ff;
+  padding: 4rpx 14rpx;
+  border: 1rpx solid #91D5FF;
+  border-radius: 20rpx;
+}
+
+.deadline-hint {
+  margin-top: 10rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+.deadline-hint.leader {
+  background: #F6FFED;
+  color: #389E0D;
+}
+.deadline-hint.staff {
+  background: #FFF7E6;
+  color: #D46B08;
+}

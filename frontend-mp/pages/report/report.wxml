@@ -6,13 +6,13 @@
       <text class="section-title">1. 上传隐患图片</text>
       <text class="section-tip">最多9张</text>
     </view>
-    
+
     <view class="image-grid">
       <!-- 已上传的图片 -->
       <view class="image-item" wx:for="{{images}}" wx:key="index">
-        <image 
-          class="image-preview" 
-          src="{{item.path}}" 
+        <image
+          class="image-preview"
+          src="{{item.path}}"
           mode="aspectFill"
           bindtap="previewImage"
           data-index="{{index}}"
@@ -24,7 +24,7 @@
         <!-- 删除按钮 -->
         <view class="image-delete" catchtap="deleteImage" data-index="{{index}}">×</view>
       </view>
-      
+
       <!-- 添加按钮 -->
       <view class="image-add" bindtap="chooseImage" wx:if="{{images.length < 9}}">
         <text class="add-icon">+</text>
@@ -39,7 +39,7 @@
       <text class="section-title">2. AI智能分析</text>
       <text class="section-tip" wx:if="{{images.length > 1}}">将分析{{images.length}}张图片</text>
     </view>
-    
+
     <!-- 分析中状态 -->
     <view class="ai-analyzing" wx:if="{{analyzing}}">
       <view class="analyzing-animation">
@@ -50,11 +50,11 @@
       <text class="analyzing-text">AI分析中 ({{currentAnalyzingIndex}}/{{totalAnalyzingCount}})</text>
       <text class="analyzing-tip">正在识别图片中的安全隐患...</text>
     </view>
-    
+
     <!-- 分析按钮 -->
-    <button 
+    <button
       wx:else
-      class="ai-btn" 
+      class="ai-btn"
       bindtap="startAiAnalysis"
       disabled="{{images.length === 0}}"
     >
@@ -86,7 +86,7 @@
           </view>
         </view>
       </view>
-      
+
       <!-- 无隐患时显示安全标识 -->
       <view wx:else class="ai-safe-result">
         <view class="safe-icon">✓</view>
@@ -102,9 +102,9 @@
       <text class="section-title">3. 选择违反法规</text>
       <text class="section-tip">可多选</text>
     </view>
-    
+
     <view class="regulation-list" wx:if="{{regulations.length > 0}}">
-      <view 
+      <view
         class="regulation-item {{item.selected ? 'selected' : ''}}"
         wx:for="{{regulations}}"
         wx:key="id"
@@ -131,8 +131,8 @@
       <text class="section-title">4. 隐患描述</text>
       <text class="section-tip required">*必填</text>
     </view>
-    
-    <textarea 
+
+    <textarea
       class="description-input"
       placeholder="请详细描述隐患情况、位置等信息..."
       value="{{description}}"
@@ -142,10 +142,106 @@
     <text class="word-count">{{description.length}}/500</text>
   </view>
 
+  <!-- 步骤5: 停工窗口联动(可选) -->
+  <view class="section shutdown-section">
+    <view class="section-header">
+      <text class="section-title">5. 停工窗口</text>
+      <text class="section-tip">停工窗口联动闭环</text>
+    </view>
+
+    <view class="shutdown-switch-row">
+      <text class="switch-label">标记为停工窗口隐患</text>
+      <switch checked="{{shutdown}}" bindchange="toggleShutdown" color="#1890ff" />
+    </view>
+
+    <block wx:if="{{shutdown}}">
+      <view class="form-row">
+        <text class="form-label">窗口编号</text>
+        <input
+          class="form-input"
+          placeholder="JG-YLQ1-20260724-01"
+          value="{{windowNo}}"
+          bindinput="inputWindowNo"
+        />
+      </view>
+
+      <view class="form-row">
+        <text class="form-label">装置</text>
+        <picker mode="selector" range="{{deviceOptions}}" range-key="name" value="{{deviceIndex}}" bindchange="bindDeviceChange">
+          <view class="form-picker">{{deviceOptions[deviceIndex].name}}</view>
+        </picker>
+      </view>
+
+      <view class="form-row">
+        <text class="form-label">区域等级</text>
+        <picker mode="selector" range="{{areaOptions}}" range-key="name" value="{{areaIndex}}" bindchange="bindAreaChange">
+          <view class="form-picker">{{areaOptions[areaIndex].name}}</view>
+        </picker>
+      </view>
+
+      <view class="form-row">
+        <text class="form-label">隐患分类</text>
+        <picker mode="selector" range="{{categoryOptions}}" range-key="name" value="{{categoryIndex}}" bindchange="bindCategoryChange">
+          <view class="form-picker">{{categoryOptions[categoryIndex].name}}</view>
+        </picker>
+      </view>
+
+      <view class="form-row">
+        <text class="form-label">检查点位</text>
+        <input
+          class="form-input"
+          placeholder="如 E-101东侧平台"
+          value="{{checkPoint}}"
+          bindinput="inputCheckPoint"
+        />
+      </view>
+
+      <view class="form-row">
+        <text class="form-label">补充描述</text>
+        <input
+          class="form-input"
+          placeholder="(可选)合并到主记录时的补充说明"
+          value="{{supplementDesc}}"
+          bindinput="inputSupplementDesc"
+        />
+      </view>
+
+      <view class="form-row">
+        <text class="form-label">整改时限</text>
+        <view class="deadline-picker">
+          <picker mode="date" value="{{manualDeadlineDate}}" bindchange="bindDeadlineDate" start="2026-01-01" end="2030-12-31">
+            <view class="picker-value">{{manualDeadlineDate || '选择日期'}}</view>
+          </picker>
+          <picker mode="time" value="{{manualDeadlineTime}}" bindchange="bindDeadlineTime">
+            <view class="picker-value">{{manualDeadlineTime || '选择时间'}}</view>
+          </picker>
+        </view>
+      </view>
+      <view class="deadline-meta">
+        <view class="deadline-source">
+          <text class="source-label">当前:</text>
+          <text class="source-value {{isDeadlineManual ? 'manual' : 'auto'}}">
+            {{isDeadlineManual ? '手工指定' : '系统默认'}}
+          </text>
+          <text class="source-hint" wx:if="{{autoDeadlineText}}">(默认: {{autoDeadlineText}})</text>
+        </view>
+        <view class="reset-btn" wx:if="{{deadlineTouched}}" bindtap="resetDeadlineToAuto">恢复默认</view>
+      </view>
+      <view class="deadline-hint {{isLeader ? 'leader' : 'staff'}}">
+        <text wx:if="{{isLeader}}">班组长及以上: 可放宽或缩短整改时限(默认按甲4/乙8/丙24小时, GY夜班次日10点)</text>
+        <text wx:else>一线员工: 仅允许缩短, 不能放宽整改时限(如需放宽请联系班组长及以上)</text>
+      </view>
+
+      <view class="shutdown-tip">
+        提示: 同窗口/同装置/同点位/同分类/同日重复上报将自动合并到主记录跟进列表, 已验收通过后再上报则新建。
+      </view>
+    </block>
+  </view>
+
   <!-- 提交按钮 -->
   <view class="submit-section">
-    <button 
-      class="btn-primary" 
+    <button
+      class="btn-primary"
       bindtap="submit"
       disabled="{{submitting}}"
     >

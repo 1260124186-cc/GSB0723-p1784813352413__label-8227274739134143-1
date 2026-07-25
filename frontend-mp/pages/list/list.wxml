@@ -2,7 +2,7 @@
 <view class="container">
   <!-- 状态筛选 -->
   <view class="status-tabs">
-    <view 
+    <view
       class="tab-item {{currentStatus === item.value ? 'active' : ''}}"
       wx:for="{{statusTabs}}"
       wx:key="value"
@@ -15,7 +15,7 @@
 
   <!-- 隐患列表 -->
   <view class="list-container">
-    <view 
+    <view
       class="hazard-card"
       wx:for="{{list}}"
       wx:key="id"
@@ -24,29 +24,37 @@
     >
       <!-- 图片 -->
       <view class="card-image">
-        <image 
+        <image
           wx:if="{{item.images && item.images.length > 0}}"
           src="{{item.images[0].imageUrl}}"
           mode="aspectFill"
         ></image>
         <view wx:else class="no-image">无图片</view>
       </view>
-      
+
       <!-- 信息 -->
       <view class="card-content">
         <view class="card-header">
           <text class="hazard-no">{{item.hazardNo}}</text>
           <text class="status-tag {{item.statusClass}}">{{item.statusText}}</text>
         </view>
-        
+
         <text class="description text-ellipsis">{{item.description}}</text>
-        
+
+        <!-- 停工窗口标记 -->
+        <view class="tag-row" wx:if="{{item.shutdownFlag === 1}}">
+          <text class="tag tag-window">{{item.windowNo}}</text>
+          <text class="tag tag-risk" wx:if="{{item.highRisk === 1}}">高风险</text>
+          <text class="tag tag-track" wx:if="{{item.keyTrack === 1}}">重点跟踪</text>
+          <text class="tag tag-overdue" wx:if="{{item.isOverdue === 1 && item.status !== 5}}">逾期</text>
+        </view>
+
         <view class="card-footer">
           <text class="reporter">上报人: {{item.reporterName}}</text>
           <text class="time">{{item.createTimeText}}</text>
         </view>
       </view>
-      
+
       <!-- 箭头 -->
       <view class="card-arrow">
         <text>></text>

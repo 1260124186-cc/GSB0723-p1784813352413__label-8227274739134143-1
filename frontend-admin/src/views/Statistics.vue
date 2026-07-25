@@ -16,6 +16,114 @@
       </div>
     </div>
 
+    <!-- 停工窗口维度统计 -->
+    <div class="shutdown-panel">
+      <div class="shutdown-header">
+        <h2 class="shutdown-title">
+          <el-icon><WarningFilled /></el-icon>
+          停工窗口联动闭环统计
+        </h2>
+        <div class="shutdown-filter">
+          <el-input
+            v-model="shutdownWindowFilter"
+            placeholder="按窗口编号过滤(如 JG-YLQ1-20260724-01), 留空汇总全部"
+            clearable
+            style="width: 380px"
+            @change="onShutdownWindowChange"
+            @clear="onShutdownWindowChange"
+          />
+        </div>
+      </div>
+
+      <el-row :gutter="16" class="shutdown-cards">
+        <el-col :span="3">
+          <div class="sd-card total">
+            <div class="sd-value">{{ shutdownStats.total || 0 }}</div>
+            <div class="sd-label">总数</div>
+          </div>
+        </el-col>
+        <el-col :span="3">
+          <div class="sd-card rectifying">
+            <div class="sd-value">{{ shutdownStats.rectifying || 0 }}</div>
+            <div class="sd-label">整改中</div>
+          </div>
+        </el-col>
+        <el-col :span="3">
+          <div class="sd-card rechecking">
+            <div class="sd-value">{{ shutdownStats.rechecking || 0 }}</div>
+            <div class="sd-label">待复核</div>
+          </div>
+        </el-col>
+        <el-col :span="3">
+          <div class="sd-card reviewing">
+            <div class="sd-value">{{ shutdownStats.reviewing || 0 }}</div>
+            <div class="sd-label">待复查</div>
+          </div>
+        </el-col>
+        <el-col :span="3">
+          <div class="sd-card accepting">
+            <div class="sd-value">{{ shutdownStats.accepting || 0 }}</div>
+            <div class="sd-label">待验收</div>
+          </div>
+        </el-col>
+        <el-col :span="3">
+          <div class="sd-card closed">
+            <div class="sd-value">{{ shutdownStats.closed || 0 }}</div>
+            <div class="sd-label">已完成</div>
+          </div>
+        </el-col>
+        <el-col :span="3">
+          <div class="sd-card highrisk">
+            <div class="sd-value">{{ shutdownStats.highRisk || 0 }}</div>
+            <div class="sd-label">高风险</div>
+          </div>
+        </el-col>
+        <el-col :span="3">
+          <div class="sd-card overdue">
+            <div class="sd-value">{{ shutdownStats.overdue || 0 }}</div>
+            <div class="sd-label">逾期</div>
+            <div class="sd-sub">重点跟踪 {{ shutdownStats.keyTrack || 0 }}</div>
+          </div>
+        </el-col>
+      </el-row>
+
+      <el-row :gutter="16" class="shutdown-breakdown">
+        <el-col :span="8">
+          <div class="sd-break-card">
+            <h3>按停工分类</h3>
+            <el-table :data="shutdownStats.byCategory || []" size="small" stripe>
+              <el-table-column prop="name" label="分类" />
+              <el-table-column prop="count" label="总数" width="70" align="center" />
+              <el-table-column prop="overdue" label="逾期" width="70" align="center" />
+              <el-table-column prop="keyTrack" label="重点" width="70" align="center" />
+            </el-table>
+          </div>
+        </el-col>
+        <el-col :span="8">
+          <div class="sd-break-card">
+            <h3>按区域等级</h3>
+            <el-table :data="shutdownStats.byAreaLevel || []" size="small" stripe>
+              <el-table-column prop="name" label="区域" />
+              <el-table-column prop="count" label="总数" width="70" align="center" />
+              <el-table-column prop="overdue" label="逾期" width="70" align="center" />
+              <el-table-column prop="keyTrack" label="重点" width="70" align="center" />
+            </el-table>
+          </div>
+        </el-col>
+        <el-col :span="8">
+          <div class="sd-break-card">
+            <h3>按装置</h3>
+            <el-table :data="shutdownStats.byDevice || []" size="small" stripe>
+              <el-table-column prop="name" label="装置" />
+              <el-table-column prop="count" label="总数" width="70" align="center" />
+              <el-table-column prop="overdue" label="逾期" width="70" align="center" />
+              <el-table-column prop="keyTrack" label="重点" width="70" align="center" />
+            </el-table>
+          </div>
+        </el-col>
+      </el-row>
+    </div>
+
     <!-- 全局空状态 -->
     <div v-if="isEmpty && !loading" class="empty-state">
       <el-empty description="暂无统计数据">
@@ -195,7 +303,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
-import { getDashboardStatistics } from '@/api/hazard'
+import { getDashboardStatistics, getShutdownStatistics } from '@/api/hazard'
 import dayjs from 'dayjs'
 
 // 加载状态
@@ -213,6 +321,14 @@ const stats = ref({
   closeDuration: {},
   trendList: []
 })
+
+// 停工窗口统计
+const shutdownStats = ref({
+  total: 0, rectifying: 0, rechecking: 0, reviewing: 0,
+  accepting: 0, closed: 0, overdue: 0, keyTrack: 0, highRisk: 0,
+  byCategory: [], byAreaLevel: [], byDevice: []
+})
+const shutdownWindowFilter = ref('')
 
 // 图表引用
 const trendChartRef = ref(null)
@@ -277,24 +393,36 @@ const rectifyRateColor = computed(() => {
 async function loadData() {
   loading.value = true
   try {
-    const data = await getDashboardStatistics()
+    const [data, sd] = await Promise.all([
+      getDashboardStatistics(),
+      loadShutdownStats()
+    ])
     stats.value = data
     console.log('统计大屏数据:', data)
-
-    // 渲染所有图表
     renderTrendChart()
     renderFactoryChart()
     renderTypeChart()
     renderSeverityChart()
     renderDurationChart()
-
-    // 更新时间
     currentTime.value = dayjs().format('YYYY-MM-DD HH:mm:ss')
   } catch (error) {
     console.error('加载统计数据失败:', error)
   } finally {
     loading.value = false
   }
+}
+
+async function loadShutdownStats() {
+  try {
+    const sd = await getShutdownStatistics(shutdownWindowFilter.value || undefined)
+    shutdownStats.value = sd || shutdownStats.value
+  } catch (e) {
+    console.error('停工统计加载失败', e)
+  }
+}
+
+function onShutdownWindowChange() {
+  loadShutdownStats()
 }
 
 // 渲染空状态图表
@@ -886,13 +1014,6 @@ onUnmounted(() => {
   border-top: 1px solid #f0f0f0;
 
   .summary-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px;
-    background: #fafafa;
-    border-radius: 8px;
-
     .summary-label {
       font-size: 13px;
       color: #666;
@@ -915,6 +1036,80 @@ onUnmounted(() => {
         color: #FAAD14;
       }
     }
+  }
+}
+
+/* ==================== 停工窗口统计面板 ==================== */
+.shutdown-panel {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  border-top: 4px solid #FA541C;
+}
+
+.shutdown-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.shutdown-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #FA541C;
+}
+
+.shutdown-cards {
+  margin-bottom: 20px;
+}
+
+.sd-card {
+  padding: 16px 12px;
+  border-radius: 8px;
+  text-align: center;
+  color: #fff;
+  position: relative;
+  .sd-value {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .sd-label {
+    font-size: 13px;
+    margin-top: 6px;
+    opacity: 0.9;
+  }
+  .sd-sub {
+    font-size: 11px;
+    margin-top: 4px;
+    opacity: 0.85;
+  }
+  &.total { background: linear-gradient(135deg, #1890FF, #096DD9); }
+  &.rectifying { background: linear-gradient(135deg, #722ED1, #531DAB); }
+  &.rechecking { background: linear-gradient(135deg, #FA541C, #D4380D); }
+  &.reviewing { background: linear-gradient(135deg, #13C2C2, #08979C); }
+  &.accepting { background: linear-gradient(135deg, #FAAD14, #D48806); }
+  &.closed { background: linear-gradient(135deg, #52C41A, #389E0D); }
+  &.highrisk { background: linear-gradient(135deg, #F5222D, #CF1322); }
+  &.overdue { background: linear-gradient(135deg, #FF4D4F, #A8071A); }
+}
+
+.sd-break-card {
+  background: #FAFAFA;
+  border-radius: 8px;
+  padding: 12px 16px;
+  h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
   }
 }
 </style>

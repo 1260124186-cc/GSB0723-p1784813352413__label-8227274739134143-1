@@ -2,7 +2,7 @@
  * API服务层
  * 统一管理所有后端接口调用
  * 将接口调用从页面逻辑中分离，提高代码可维护性
- * 
+ *
  * @author hazard-inspection
  * @version 1.0.0
  */
@@ -22,7 +22,7 @@ const userApi = {
   getInfo() {
     return get('/user/info')
   },
-  
+
   /**
    * 更新用户信息
    * @param {Object} data 用户信息
@@ -31,7 +31,7 @@ const userApi = {
   updateInfo(data) {
     return put('/user/info', data)
   },
-  
+
   /**
    * 获取用户统计数据
    * @returns {Promise<Object>} 统计数据
@@ -39,7 +39,7 @@ const userApi = {
   getStatistics() {
     return get('/user/statistics')
   },
-  
+
   /**
    * 获取指定层级的用户列表（用于指派整改人）
    * @param {number} maxLevel 最大层级
@@ -68,7 +68,7 @@ const hazardApi = {
   submit(data) {
     return post('/hazard/submit', data)
   },
-  
+
   /**
    * 获取隐患列表
    * @param {Object} params 查询参数
@@ -80,7 +80,7 @@ const hazardApi = {
   getList(params) {
     return get('/hazard/list', params)
   },
-  
+
   /**
    * 获取我的隐患列表
    * @param {Object} params 查询参数
@@ -89,7 +89,7 @@ const hazardApi = {
   getMyList(params) {
     return get('/hazard/my', params)
   },
-  
+
   /**
    * 获取隐患详情
    * @param {number} id 隐患ID
@@ -98,7 +98,7 @@ const hazardApi = {
   getDetail(id) {
     return get(`/hazard/detail/${id}`)
   },
-  
+
   /**
    * 推送隐患到下一级
    * @param {number} id 隐患ID
@@ -107,7 +107,7 @@ const hazardApi = {
   push(id) {
     return post(`/hazard/${id}/push`)
   },
-  
+
   /**
    * 指派整改人
    * @param {number} id 隐患ID
@@ -117,7 +117,7 @@ const hazardApi = {
   assign(id, assigneeId) {
     return post(`/hazard/${id}/assign`, { assigneeId })
   },
-  
+
   /**
    * 提交整改
    * @param {number} id 隐患ID
@@ -129,7 +129,7 @@ const hazardApi = {
   rectify(id, data) {
     return post(`/hazard/${id}/rectify`, data)
   },
-  
+
   /**
    * 复查
    * @param {number} id 隐患ID
@@ -141,7 +141,7 @@ const hazardApi = {
   review(id, data) {
     return post(`/hazard/${id}/review`, data)
   },
-  
+
   /**
    * 验收
    * @param {number} id 隐患ID
@@ -153,7 +153,19 @@ const hazardApi = {
   accept(id, data) {
     return post(`/hazard/${id}/accept`, data)
   },
-  
+
+  /**
+   * 停工窗口高风险复核(班组长及以上)
+   * @param {number} id 隐患ID
+   * @param {Object} data 复核数据
+   * @param {boolean} data.passed 是否通过
+   * @param {string} [data.remark] 备注/不通过原因
+   * @returns {Promise<void>}
+   */
+  recheck(id, data) {
+    return post(`/hazard/${id}/recheck`, data)
+  },
+
   /**
    * 获取隐患统计
    * @returns {Promise<Object>} 统计数据
@@ -181,7 +193,7 @@ const aiApi = {
       onProgress
     })
   },
-  
+
   /**
    * 解析AI分析结果
    * 后端已经处理好了标准格式，前端直接使用
@@ -191,7 +203,7 @@ const aiApi = {
   parseAnalysisResult(analysisJson) {
     try {
       console.log('[AI分析] 原始返回数据:', analysisJson, '类型:', typeof analysisJson)
-      
+
       let result
       if (typeof analysisJson === 'string') {
         // 尝试解析JSON字符串
@@ -210,17 +222,17 @@ const aiApi = {
       } else {
         result = analysisJson
       }
-      
+
       console.log('[AI分析] 解析后的对象:', result)
-      
+
       // 后端返回格式: { hasHazard, severity, hazards, regulations }
       const hasHazard = result.hasHazard === true
       const severity = result.severity || 'safe'
       const hazards = result.hazards || []
       const regulations = result.regulations || []
-      
+
       console.log('[AI分析] hazards数组:', hazards, '长度:', hazards.length)
-      
+
       // 构建显示列表（包含标题、描述、建议）
       const hazardList = hazards.map((item, index) => {
         console.log('[AI分析] 处理隐患项:', item)
@@ -231,7 +243,7 @@ const aiApi = {
           suggestion: item.suggestion || ''
         }
       })
-      
+
       const parsed = {
         hasHazard: hasHazard,
         severity: severity,
@@ -239,7 +251,7 @@ const aiApi = {
         hazardList: hazardList,
         regulations: regulations
       }
-      
+
       console.log('[AI分析] 最终标准化结果:', JSON.stringify(parsed))
       return parsed
     } catch (e) {
@@ -253,7 +265,7 @@ const aiApi = {
       }
     }
   },
-  
+
   /**
    * 获取严重程度文本
    * @param {string} severity 严重程度代码
@@ -287,7 +299,7 @@ const regulationApi = {
   getList(params = {}) {
     return get('/regulation/list', params)
   },
-  
+
   /**
    * 根据ID获取法规详情
    * @param {number} id 法规ID
@@ -296,7 +308,7 @@ const regulationApi = {
   getDetail(id) {
     return get(`/regulation/${id}`)
   },
-  
+
   /**
    * 搜索法规
    * @param {string} keyword 搜索关键词
@@ -305,7 +317,7 @@ const regulationApi = {
   search(keyword) {
     return get('/regulation/search', { keyword })
   },
-  
+
   /**
    * 根据AI分析结果匹配法规
    * @param {Object} analysisResult AI分析结果
@@ -316,13 +328,13 @@ const regulationApi = {
     if (analysisResult.regulations && analysisResult.regulations.length > 0) {
       return Promise.resolve(analysisResult.regulations)
     }
-    
+
     // 否则根据描述搜索匹配
     const keywords = extractKeywords(analysisResult.description)
     if (keywords.length === 0) {
       return Promise.resolve([])
     }
-    
+
     return this.search(keywords.join(' '))
   }
 }
@@ -334,7 +346,7 @@ const regulationApi = {
  */
 function extractKeywords(description) {
   if (!description) return []
-  
+
   // 安全相关关键词
   const safetyKeywords = [
     '消防', '灭火', '疏散', '通道', '安全出口',
@@ -346,14 +358,14 @@ function extractKeywords(description) {
     '堵塞', '杂物', '堆放', '整理',
     '违规', '操作', '作业'
   ]
-  
+
   const found = []
   for (const keyword of safetyKeywords) {
     if (description.includes(keyword)) {
       found.push(keyword)
     }
   }
-  
+
   return found.slice(0, 5)  // 最多返回5个关键词
 }
 
@@ -375,7 +387,7 @@ const fileApi = {
       onProgress
     })
   },
-  
+
   /**
    * 批量上传图片
    * @param {string[]} filePaths 图片临时路径数组
