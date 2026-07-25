@@ -68,6 +68,67 @@
   background: #FF4D4F;
 }
 
+.status-tag.status-rechecking {
+  background: #C41D7F;
+}
+
+/* 高风险/重点跟踪/逾期 提示条 */
+.alert-banner {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 24rpx;
+  margin-bottom: 20rpx;
+  background: #FFF1F0;
+  border: 1rpx solid #FFA39E;
+  border-radius: 12rpx;
+}
+
+.alert-icon {
+  font-size: 36rpx;
+  color: #FF4D4F;
+  margin-right: 12rpx;
+}
+
+.alert-text {
+  font-size: 28rpx;
+  color: #CF1322;
+  font-weight: 500;
+}
+
+/* 跟进记录 */
+.follow-item {
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #F0F0F0;
+}
+
+.follow-item:last-child {
+  border-bottom: none;
+}
+
+.follow-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+
+.follow-reporter {
+  font-size: 28rpx;
+  color: #333333;
+  font-weight: 500;
+}
+
+.follow-time {
+  font-size: 24rpx;
+  color: #999999;
+}
+
+.follow-desc {
+  font-size: 28rpx;
+  color: #666666;
+  line-height: 1.5;
+}
+
+
 .card-title {
   font-size: 30rpx;
   font-weight: 600;

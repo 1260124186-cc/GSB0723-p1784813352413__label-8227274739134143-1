@@ -43,6 +43,12 @@ const routes = [
         meta: { title: '隐患详情', hidden: true }
       },
       {
+        path: 'shutdown-window',
+        name: 'ShutdownWindowList',
+        component: () => import('@/views/shutdownWindow/ShutdownWindowList.vue'),
+        meta: { title: '停工窗口', icon: 'Refrigerator' }
+      },
+      {
         path: 'user',
         name: 'UserList',
         component: () => import('@/views/user/UserList.vue'),
@@ -78,10 +84,10 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   // 设置页面标题
   document.title = `${to.meta.title || '隐患排查系统'} - 管理后台`
-  
+
   const userStore = useUserStore()
   const requiresAuth = to.meta.requiresAuth !== false
-  
+
   if (requiresAuth && !userStore.token) {
     // 需要登录但未登录,跳转到登录页
     next({ name: 'Login', query: { redirect: to.fullPath } })

@@ -188,6 +188,23 @@
           </div>
         </el-col>
       </el-row>
+
+      <!-- 停工窗口维度统计 -->
+      <div class="shutdown-section">
+        <h3 class="section-title">
+          <el-icon><Refrigerator /></el-icon>
+          停工窗口维度统计
+        </h3>
+        <el-row :gutter="16" class="shutdown-cards">
+          <el-col :span="3"><div class="sd-card"><div class="sd-value">{{ shutdown.total }}</div><div class="sd-label">总数</div></div></el-col>
+          <el-col :span="3"><div class="sd-card"><div class="sd-value">{{ shutdown.rectifying }}</div><div class="sd-label">整改中</div></div></el-col>
+          <el-col :span="3"><div class="sd-card"><div class="sd-value">{{ shutdown.rechecking }}</div><div class="sd-label">待复核</div></div></el-col>
+          <el-col :span="3"><div class="sd-card"><div class="sd-value">{{ shutdown.accepting }}</div><div class="sd-label">待验收</div></div></el-col>
+          <el-col :span="4"><div class="sd-card"><div class="sd-value success">{{ shutdown.closed }}</div><div class="sd-label">已完成</div></div></el-col>
+          <el-col :span="4"><div class="sd-card"><div class="sd-value danger">{{ shutdown.overdue }}</div><div class="sd-label">逾期数</div></div></el-col>
+          <el-col :span="4"><div class="sd-card"><div class="sd-value warning">{{ shutdown.keyTrack }}</div><div class="sd-label">重点跟踪数</div></div></el-col>
+        </el-row>
+      </div>
     </template>
   </div>
 </template>
@@ -195,7 +212,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
-import { getDashboardStatistics } from '@/api/hazard'
+import { getDashboardStatistics, getStatistics } from '@/api/hazard'
 import dayjs from 'dayjs'
 
 // 加载状态
@@ -212,6 +229,17 @@ const stats = ref({
   severityList: [],
   closeDuration: {},
   trendList: []
+})
+
+// 停工窗口维度统计
+const shutdown = ref({
+  total: 0,
+  rectifying: 0,
+  rechecking: 0,
+  accepting: 0,
+  closed: 0,
+  overdue: 0,
+  keyTrack: 0
 })
 
 // 图表引用
@@ -280,6 +308,16 @@ async function loadData() {
     const data = await getDashboardStatistics()
     stats.value = data
     console.log('统计大屏数据:', data)
+
+    // 加载停工窗口维度统计
+    try {
+      const sdData = await getStatistics()
+      if (sdData && sdData.shutdown) {
+        shutdown.value = sdData.shutdown
+      }
+    } catch (e) {
+      console.error('加载停工窗口统计失败:', e)
+    }
 
     // 渲染所有图表
     renderTrendChart()
@@ -914,6 +952,47 @@ onUnmounted(() => {
       &.warning {
         color: #FAAD14;
       }
+    }
+  }
+}
+
+// 停工窗口维度统计
+.shutdown-section {
+  margin-top: 20px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 20px;
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 16px;
+  }
+
+  .sd-card {
+    text-align: center;
+    padding: 20px 8px;
+    background: #f5f7fa;
+    border-radius: 8px;
+
+    .sd-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: #1890ff;
+
+      &.success { color: #52c41a; }
+      &.danger { color: #ff4d4f; }
+      &.warning { color: #fa8c16; }
+    }
+
+    .sd-label {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #666;
     }
   }
 }

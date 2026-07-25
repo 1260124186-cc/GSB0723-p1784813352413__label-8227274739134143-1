@@ -86,6 +86,8 @@ public final class Constants {
         public static final int REVIEWING = 3;
         public static final int ACCEPTING = 4;
         public static final int CLOSED = 5;
+        /** 待复核 - 停工窗口高风险隐患整改后，进入复核环节(替代复查) */
+        public static final int RECHECKING = 7;
         private HazardStatus() {}
 
         public static String getStatusName(int status) {
@@ -96,6 +98,7 @@ public final class Constants {
                 case REVIEWING -> "待复查";
                 case ACCEPTING -> "待验收";
                 case CLOSED -> "已闭环";
+                case RECHECKING -> "待复核";
                 default -> "未知";
             };
         }
@@ -108,12 +111,13 @@ public final class Constants {
                 case REVIEWING -> "status-reviewing";
                 case ACCEPTING -> "status-accepting";
                 case CLOSED -> "status-closed";
+                case RECHECKING -> "status-rechecking";
                 default -> "status-unknown";
             };
         }
 
         public static boolean isValid(int status) {
-            return status >= PENDING && status <= CLOSED;
+            return (status >= PENDING && status <= CLOSED) || status == RECHECKING;
         }
     }
 
@@ -123,12 +127,18 @@ public final class Constants {
     public static final class ImageType {
         public static final int REPORT = 1;
         public static final int RECTIFY = 2;
+        /** 整改前对比照片 */
+        public static final int RECTIFY_BEFORE = 3;
+        /** 整改后对比照片 */
+        public static final int RECTIFY_AFTER = 4;
         private ImageType() {}
 
         public static String getTypeName(int type) {
             return switch (type) {
                 case REPORT -> "上报图片";
                 case RECTIFY -> "整改图片";
+                case RECTIFY_BEFORE -> "整改前图片";
+                case RECTIFY_AFTER -> "整改后图片";
                 default -> "未知";
             };
         }
@@ -147,6 +157,12 @@ public final class Constants {
         public static final String CLOSE = "close";
         public static final String VIEW = "view";
         public static final String EXPORT = "export";
+        /** 复核(停工高风险) */
+        public static final String RECHECK = "recheck";
+        /** 合并(跟进记录并入主记录) */
+        public static final String MERGE = "merge";
+        /** 重点跟踪标记 */
+        public static final String KEY_TRACK = "key_track";
         private LogAction() {}
 
         public static String getActionName(String action) {
@@ -160,6 +176,9 @@ public final class Constants {
                 case CLOSE -> "关闭";
                 case VIEW -> "查看";
                 case EXPORT -> "导出";
+                case RECHECK -> "复核";
+                case MERGE -> "合并";
+                case KEY_TRACK -> "重点跟踪";
                 default -> action;
             };
         }
@@ -256,5 +275,91 @@ public final class Constants {
     public static String getHazardStatusDesc(Integer status) {
         if (status == null) return "未知";
         return HazardStatus.getStatusName(status);
+    }
+
+    // ==================== 停工窗口相关 ====================
+
+    /**
+     * 停工装置简称字典
+     */
+    public static final class ShutdownDevice {
+        public static final String YLQ1 = "YLQ1";
+        public static final String YLQ2 = "YLQ2";
+        public static final String FCT = "FCT";
+        public static final String GY = "GY";
+        private ShutdownDevice() {}
+
+        public static String getDeviceName(String code) {
+            if (code == null) return "未知";
+            return switch (code) {
+                case YLQ1 -> "乙烯裂解一区";
+                case YLQ2 -> "乙烯裂解二区";
+                case FCT -> "芳烃抽提";
+                case GY -> "公用工程";
+                default -> code;
+            };
+        }
+
+        public static boolean isValid(String code) {
+            return YLQ1.equals(code) || YLQ2.equals(code) || FCT.equals(code) || GY.equals(code);
+        }
+    }
+
+    /**
+     * 区域等级
+     */
+    public static final class AreaLevel {
+        public static final int JIA = 1;   // 甲类
+        public static final int YI = 2;    // 乙类
+        public static final int BING = 3;  // 丙类
+        public static final int GY = 4;    // 公用工程
+        private AreaLevel() {}
+
+        public static String getLevelName(Integer level) {
+            if (level == null) return "-";
+            return switch (level) {
+                case JIA -> "甲类";
+                case YI -> "乙类";
+                case BING -> "丙类";
+                case GY -> "公用工程";
+                default -> "未知";
+            };
+        }
+    }
+
+    /**
+     * 停工隐患分类
+     */
+    public static final class ShutdownCategory {
+        public static final int FIRE_ISOLATION = 1;      // 动火作业隔离不到位
+        public static final int TEMP_ELECTRICITY = 2;    // 临时用电不规范
+        public static final int BLIND_PLATE = 3;         // 盲板抽堵标识不一致
+        public static final int CONFINED_SPACE = 4;      // 受限空间监护缺失
+        private ShutdownCategory() {}
+
+        public static String getCategoryName(Integer category) {
+            if (category == null) return "-";
+            return switch (category) {
+                case FIRE_ISOLATION -> "动火作业隔离不到位";
+                case TEMP_ELECTRICITY -> "临时用电不规范";
+                case BLIND_PLATE -> "盲板抽堵标识不一致";
+                case CONFINED_SPACE -> "受限空间监护缺失";
+                default -> "未知";
+            };
+        }
+    }
+
+    /**
+     * 风险等级
+     */
+    public static final class RiskLevel {
+        public static final int NORMAL = 0;  // 普通
+        public static final int HIGH = 1;    // 高风险
+        private RiskLevel() {}
+
+        public static String getRiskLevelName(Integer riskLevel) {
+            if (riskLevel == null) return "普通";
+            return riskLevel == HIGH ? "高风险" : "普通";
+        }
     }
 }

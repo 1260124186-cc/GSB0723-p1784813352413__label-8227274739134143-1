@@ -10,6 +10,8 @@ import com.hazard.common.Constants;
 import com.hazard.common.ErrorCode;
 import com.hazard.common.PageResult;
 import com.hazard.dto.HazardSubmitDTO;
+import com.hazard.dto.HazardQueryDTO;
+import com.hazard.dto.RecheckDTO;
 import com.hazard.dto.RectifyDTO;
 import com.hazard.dto.ReviewDTO;
 import com.hazard.entity.*;
@@ -17,11 +19,13 @@ import com.hazard.excel.HazardExcelConverter;
 import com.hazard.excel.HazardExcelDTO;
 import com.hazard.mapper.*;
 import com.hazard.service.HazardService;
+import com.hazard.service.ShutdownDeadlineCalculator;
 import com.hazard.service.SubscribeMessageService;
 import com.hazard.util.UserContext;
 import com.hazard.vo.ApprovalRecordVO;
 import com.hazard.vo.DashboardStatisticsVO;
 import com.hazard.vo.HazardVO;
+import com.hazard.vo.HazardLogVO;
 import com.hazard.vo.StatisticsVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -56,6 +60,8 @@ public class HazardServiceImpl implements HazardService {
     private final ApprovalConfigMapper approvalConfigMapper;
     private final FactoryAreaMapper factoryAreaMapper;
     private final HazardTypeMapper hazardTypeMapper;
+    private final ShutdownWindowMapper shutdownWindowMapper;
+    private final HazardRecheckMapper hazardRecheckMapper;
 
     private static final int MAX_LEVEL = 5;
 
@@ -70,32 +76,169 @@ public class HazardServiceImpl implements HazardService {
             throw BusinessException.of(ErrorCode.USER_NOT_FOUND);
         }
 
+        // 非停工窗口：保持原有逻辑不变
+        if (dto.getShutdownWindowId() == null) {
+            Hazard hazard = new Hazard();
+            hazard.setHazardNo(generateHazardNo());
+            hazard.setReporterId(userId);
+            hazard.setDescription(dto.getDescription());
+            hazard.setAiAnalysis(dto.getAiAnalysis());
+            hazard.setStatus(Constants.HazardStatus.PENDING);
+            hazard.setCurrentLevel(user.getLevel());
+            hazard.setCreateTime(LocalDateTime.now());
+            hazard.setUpdateTime(LocalDateTime.now());
+
+            hazardMapper.insert(hazard);
+            Long hazardId = hazard.getId();
+
+            if (dto.getImageUrls() != null) {
+                saveHazardImages(hazardId, dto.getImageUrls(), Constants.ImageType.REPORT);
+            }
+            if (dto.getRegulationIds() != null) {
+                saveHazardRegulations(hazardId, dto.getRegulationIds());
+            }
+            saveHazardLog(hazardId, userId, Constants.LogAction.CREATE, "上报隐患", null);
+            return hazardId;
+        }
+
+        // ==================== 停工窗口隐患 ====================
+        return submitShutdownHazard(dto, user);
+    }
+
+    /**
+     * 提交停工窗口隐患：风险判定 + 整改时限 + 待合并判断
+     */
+    private Long submitShutdownHazard(HazardSubmitDTO dto, User user) {
+        Long userId = user.getId();
+
+        ShutdownWindow window = shutdownWindowMapper.selectById(dto.getShutdownWindowId());
+        if (window == null) {
+            throw BusinessException.of(ErrorCode.SHUTDOWN_WINDOW_NOT_FOUND);
+        }
+        if (window.getStatus() != null && window.getStatus() == 2) {
+            throw BusinessException.of(ErrorCode.SHUTDOWN_WINDOW_INVALID);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        Integer areaLevel = dto.getAreaLevel();
+        Integer category = dto.getShutdownCategory();
+
+        // 停工窗口隐患必填校验：区域等级/检查点位/隐患分类缺一不可
+        // 否则时限与高风险口径无法准确判定
+        if (areaLevel == null) {
+            throw BusinessException.of(ErrorCode.PARAM_ERROR, "停工窗口隐患必须选择区域等级");
+        }
+        if (dto.getCheckPoint() == null || dto.getCheckPoint().trim().isEmpty()) {
+            throw BusinessException.of(ErrorCode.PARAM_ERROR, "停工窗口隐患必须填写检查点位");
+        }
+        if (category == null) {
+            throw BusinessException.of(ErrorCode.PARAM_ERROR, "停工窗口隐患必须选择隐患分类");
+        }
+
+        // 风险判定：前两类(动火隔离/临时用电) + 甲类区域 => 高风险
+        int riskLevel = Constants.RiskLevel.NORMAL;
+        if (areaLevel == Constants.AreaLevel.JIA
+                && (category == Constants.ShutdownCategory.FIRE_ISOLATION
+                    || category == Constants.ShutdownCategory.TEMP_ELECTRICITY)) {
+            riskLevel = Constants.RiskLevel.HIGH;
+        }
+
+        // 整改时限计算(区域等级 + 装置&班次，取更紧者；结合手工时限)
+        LocalDateTime deadline = ShutdownDeadlineCalculator.resolve(
+                areaLevel, window.getDeviceCode(), dto.getDeadlineTime(), user.getLevel(), now);
+
+        // 待合并判断：同窗口/同日/同装置(窗口即绑定装置)/同点位/同分类的已有主记录
+        Hazard mergeTarget = findMergeTarget(window, dto, now);
+
         Hazard hazard = new Hazard();
         hazard.setHazardNo(generateHazardNo());
         hazard.setReporterId(userId);
         hazard.setDescription(dto.getDescription());
         hazard.setAiAnalysis(dto.getAiAnalysis());
-        hazard.setStatus(Constants.HazardStatus.PENDING);
         hazard.setCurrentLevel(user.getLevel());
-        hazard.setCreateTime(LocalDateTime.now());
-        hazard.setUpdateTime(LocalDateTime.now());
+        hazard.setShutdownWindowId(window.getId());
+        hazard.setWindowNo(window.getWindowNo());
+        hazard.setAreaLevel(areaLevel);
+        hazard.setCheckPoint(dto.getCheckPoint());
+        hazard.setShutdownCategory(category);
+        hazard.setRiskLevel(riskLevel);
+        hazard.setKeyTrack(0);
+        hazard.setOverdueFlag(0);
+        hazard.setRecheckFailCount(0);
+        hazard.setDeadlineTime(deadline);
+        hazard.setCreateTime(now);
+        hazard.setUpdateTime(now);
 
-        hazardMapper.insert(hazard);
-        Long hazardId = hazard.getId();
+        if (mergeTarget != null) {
+            // 并入主记录跟进列表
+            hazard.setIsFollow(1);
+            hazard.setParentId(mergeTarget.getId());
+            hazard.setStatus(Constants.HazardStatus.PENDING);
+            hazardMapper.insert(hazard);
+            Long followId = hazard.getId();
 
-        // 保存图片
-        if (dto.getImageUrls() != null) {
-            saveHazardImages(hazardId, dto.getImageUrls(), Constants.ImageType.REPORT);
+            // 跟进记录保留：上报人、上报时间、补充描述、现场照片
+            if (dto.getImageUrls() != null) {
+                saveHazardImages(followId, dto.getImageUrls(), Constants.ImageType.REPORT);
+            }
+            if (dto.getRegulationIds() != null) {
+                saveHazardRegulations(followId, dto.getRegulationIds());
+            }
+            saveHazardLog(followId, userId, Constants.LogAction.CREATE, "上报停工隐患(跟进记录)", null);
+            saveHazardLog(mergeTarget.getId(), userId, Constants.LogAction.MERGE,
+                    "新增跟进记录，上报人:" + user.getNickname(), null);
+            // 返回主记录ID：跟进记录不单独成页，提交人直接落到主记录详情(可见完整跟进链)
+            return mergeTarget.getId();
+        } else {
+            // 新开独立主记录
+            hazard.setIsFollow(0);
+            hazard.setStatus(Constants.HazardStatus.PENDING);
+            hazardMapper.insert(hazard);
+            Long hazardId = hazard.getId();
+
+            if (dto.getImageUrls() != null) {
+                saveHazardImages(hazardId, dto.getImageUrls(), Constants.ImageType.REPORT);
+            }
+            if (dto.getRegulationIds() != null) {
+                saveHazardRegulations(hazardId, dto.getRegulationIds());
+            }
+            saveHazardLog(hazardId, userId, Constants.LogAction.CREATE,
+                    "上报停工隐患" + (riskLevel == Constants.RiskLevel.HIGH ? "(高风险)" : ""), null);
+            return hazardId;
         }
+    }
 
-        // 保存关联法规
-        if (dto.getRegulationIds() != null) {
-            saveHazardRegulations(hazardId, dto.getRegulationIds());
+    /**
+     * 查找待合并的主记录
+     * 匹配条件：同窗口 + 同天 + 同点位 + 同分类 + 主记录(is_follow=0)
+     * 合并规则：
+     *  - 前一条未验收通过(未闭环) => 并入其跟进列表
+     *  - 前一条已验收通过(CLOSED) => 返回null，新开主记录
+     */
+    private Hazard findMergeTarget(ShutdownWindow window, HazardSubmitDTO dto, LocalDateTime now) {
+        LocalDateTime dayStart = now.toLocalDate().atStartOfDay();
+        LocalDateTime dayEnd = now.toLocalDate().plusDays(1).atStartOfDay();
+
+        List<Hazard> candidates = hazardMapper.selectList(
+                new LambdaQueryWrapper<Hazard>()
+                        .eq(Hazard::getShutdownWindowId, window.getId())
+                        .eq(Hazard::getIsFollow, 0)
+                        .eq(dto.getShutdownCategory() != null, Hazard::getShutdownCategory, dto.getShutdownCategory())
+                        .eq(dto.getCheckPoint() != null, Hazard::getCheckPoint, dto.getCheckPoint())
+                        .ge(Hazard::getCreateTime, dayStart)
+                        .lt(Hazard::getCreateTime, dayEnd)
+                        .orderByDesc(Hazard::getCreateTime)
+        );
+
+        for (Hazard c : candidates) {
+            // 已验收通过(闭环) => 不合并，新开
+            if (c.getStatus() != null && c.getStatus() == Constants.HazardStatus.CLOSED) {
+                continue;
+            }
+            // 其余状态(整改中/待复核/待复查/待验收/待处理/已推送)均并入
+            return c;
         }
-
-        saveHazardLog(hazardId, userId, Constants.LogAction.CREATE, "上报隐患", null);
-
-        return hazardId;
+        return null;
     }
 
     @Override
@@ -221,12 +364,27 @@ public class HazardServiceImpl implements HazardService {
         hazard.setRectifyDesc(dto.getRectifyDesc());
         hazard.setRectifyTime(LocalDateTime.now());
         hazard.setRectifyUserId(userId);
-        hazard.setStatus(Constants.HazardStatus.REVIEWING);
+
+        // 停工窗口高风险 => 进入待复核(替代复查)；其余(含日常) => 沿用待复查
+        boolean isHighRisk = Objects.equals(hazard.getRiskLevel(), Constants.RiskLevel.HIGH);
+        if (isHighRisk) {
+            hazard.setStatus(Constants.HazardStatus.RECHECKING);
+        } else {
+            hazard.setStatus(Constants.HazardStatus.REVIEWING);
+        }
         hazard.setUpdateTime(LocalDateTime.now());
         hazardMapper.updateById(hazard);
 
+        // 兼容原有整改图片
         if (dto.getImageUrls() != null && !dto.getImageUrls().isEmpty()) {
             saveHazardImages(hazardId, dto.getImageUrls(), Constants.ImageType.RECTIFY);
+        }
+        // 停工窗口整改前后对比照片(分别区分)
+        if (dto.getBeforeImageUrls() != null && !dto.getBeforeImageUrls().isEmpty()) {
+            saveHazardImages(hazardId, dto.getBeforeImageUrls(), Constants.ImageType.RECTIFY_BEFORE);
+        }
+        if (dto.getAfterImageUrls() != null && !dto.getAfterImageUrls().isEmpty()) {
+            saveHazardImages(hazardId, dto.getAfterImageUrls(), Constants.ImageType.RECTIFY_AFTER);
         }
 
         saveHazardLog(hazardId, userId, Constants.LogAction.RECTIFY,
@@ -262,14 +420,47 @@ public class HazardServiceImpl implements HazardService {
         if (dto.getPassed()) {
             hazard.setStatus(Constants.HazardStatus.ACCEPTING);
             saveHazardLog(hazardId, userId, Constants.LogAction.REVIEW, "复查通过", dto.getRemark());
+            hazardMapper.updateById(hazard);
         } else {
             hazard.setStatus(Constants.HazardStatus.RECTIFYING);
             hazard.setRectifyDesc(null);
             hazard.setRectifyTime(null);
             saveHazardLog(hazardId, userId, Constants.LogAction.REVIEW, "复查不通过，退回整改", dto.getRemark());
+            // 停工窗口：后两类(盲板/受限空间)连续两次复查不过 => 升级高风险
+            maybeUpgradeRiskByReviewFail(hazard, userId);
+            hazardMapper.updateById(hazard);
         }
+    }
 
-        hazardMapper.updateById(hazard);
+    /**
+     * 停工窗口后两类(盲板抽堵/受限空间监护)连续两次复查不过 => 升级高风险
+     * 升级后，下一轮整改将进入待复核链路
+     */
+    private void maybeUpgradeRiskByReviewFail(Hazard hazard, Long userId) {
+        if (hazard.getShutdownWindowId() == null) {
+            return; // 仅停工窗口隐患适用
+        }
+        if (Objects.equals(hazard.getRiskLevel(), Constants.RiskLevel.HIGH)) {
+            return; // 已是高风险
+        }
+        Integer category = hazard.getShutdownCategory();
+        if (category == null
+                || (category != Constants.ShutdownCategory.BLIND_PLATE
+                    && category != Constants.ShutdownCategory.CONFINED_SPACE)) {
+            return;
+        }
+        // 统计该记录复查不通过次数(含本次)
+        long failCount = hazardLogMapper.selectCount(
+                new LambdaQueryWrapper<HazardLog>()
+                        .eq(HazardLog::getHazardId, hazard.getId())
+                        .eq(HazardLog::getAction, Constants.LogAction.REVIEW)
+                        .like(HazardLog::getContent, "复查不通过")
+        );
+        if (failCount >= 2) {
+            hazard.setRiskLevel(Constants.RiskLevel.HIGH);
+            saveHazardLog(hazard.getId(), userId, Constants.LogAction.KEY_TRACK,
+                    "连续两次复查不通过，升级为高风险，后续整改转入复核链路", null);
+        }
     }
 
     @Override
@@ -302,18 +493,192 @@ public class HazardServiceImpl implements HazardService {
             hazard.setStatus(Constants.HazardStatus.CLOSED);
             saveHazardLog(hazardId, userId, Constants.LogAction.ACCEPT, "验收通过，隐患闭环", dto.getRemark());
         } else {
-            hazard.setStatus(Constants.HazardStatus.REVIEWING);
+            // 高风险停工隐患退回上一环节(待复核)，其余退回复查
+            boolean isHighRisk = Objects.equals(hazard.getRiskLevel(), Constants.RiskLevel.HIGH);
+            hazard.setStatus(isHighRisk ? Constants.HazardStatus.RECHECKING : Constants.HazardStatus.REVIEWING);
             hazard.setAcceptUserId(null);
             hazard.setAcceptTime(null);
-            saveHazardLog(hazardId, userId, Constants.LogAction.ACCEPT, "验收不通过，退回复查", dto.getRemark());
+            saveHazardLog(hazardId, userId, Constants.LogAction.ACCEPT,
+                    isHighRisk ? "验收不通过，退回复核" : "验收不通过，退回复查", dto.getRemark());
         }
 
         hazardMapper.updateById(hazard);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void recheck(Long hazardId, RecheckDTO dto) {
+        Long userId = UserContext.getUserId();
+        Hazard hazard = getHazardById(hazardId);
+
+        // 状态检查：仅待复核可操作
+        if (hazard.getStatus() == null || hazard.getStatus() != Constants.HazardStatus.RECHECKING) {
+            throw BusinessException.of(ErrorCode.HAZARD_CANNOT_RECHECK);
+        }
+
+        // 权限检查：班组长及以上(level>=2)可复核(小程序端亦可)
+        User currentUser = userMapper.selectById(userId);
+        if (currentUser == null) {
+            throw BusinessException.of(ErrorCode.USER_NOT_FOUND);
+        }
+        if (currentUser.getLevel() < Constants.UserLevel.LEVEL_2) {
+            throw BusinessException.of(ErrorCode.USER_NO_PERMISSION, "复核需要班组长及以上权限");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        // 记录复核记录
+        HazardRecheck record = new HazardRecheck();
+        record.setHazardId(hazardId);
+        record.setRecheckResult(dto.getPassed() ? 1 : 0);
+        record.setReason(dto.getReason());
+        record.setRecheckerId(userId);
+        record.setRecheckerName(currentUser.getNickname());
+        record.setRecheckTime(now);
+        hazardRecheckMapper.insert(record);
+
+        hazard.setUpdateTime(now);
+
+        if (dto.getPassed()) {
+            hazard.setStatus(Constants.HazardStatus.ACCEPTING);
+            saveHazardLog(hazardId, userId, Constants.LogAction.RECHECK, "复核通过，进入待验收", dto.getReason());
+            hazardMapper.updateById(hazard);
+        } else {
+            // 复核不通过：记录原因、回整改中、累计次数+1
+            int failCount = (hazard.getRecheckFailCount() == null ? 0 : hazard.getRecheckFailCount()) + 1;
+            hazard.setRecheckFailCount(failCount);
+            hazard.setStatus(Constants.HazardStatus.RECTIFYING);
+            hazard.setRectifyDesc(null);
+            hazard.setRectifyTime(null);
+            saveHazardLog(hazardId, userId, Constants.LogAction.RECHECK, "复核不通过，退回整改", dto.getReason());
+
+            // 48小时内两次复核不通过 => 重点跟踪
+            if (!Objects.equals(hazard.getKeyTrack(), 1)) {
+                long failInWindow = hazardRecheckMapper.selectCount(
+                        new LambdaQueryWrapper<HazardRecheck>()
+                                .eq(HazardRecheck::getHazardId, hazardId)
+                                .eq(HazardRecheck::getRecheckResult, 0)
+                                .ge(HazardRecheck::getRecheckTime, now.minusHours(48))
+                );
+                if (failInWindow >= 2) {
+                    hazard.setKeyTrack(1);
+                    saveHazardLog(hazardId, userId, Constants.LogAction.KEY_TRACK,
+                            "48小时内两次复核不通过，标记重点跟踪", null);
+                }
+            }
+            hazardMapper.updateById(hazard);
+        }
+    }
+
+    @Override
     public HazardVO getDetail(Long hazardId) {
-        return hazardMapper.selectHazardDetail(hazardId);
+        HazardVO vo = hazardMapper.selectHazardDetail(hazardId);
+        if (vo == null) {
+            return null;
+        }
+        enrichShutdownFields(vo);
+
+        // 加载跟进列表(仅主记录)
+        if (Objects.equals(vo.getIsFollow(), 0) || vo.getIsFollow() == null) {
+            List<HazardVO> follows = hazardMapper.selectFollowList(hazardId);
+            for (HazardVO f : follows) {
+                enrichShutdownFields(f);
+                // 跟进记录携带其现场照片
+                f.setImages(hazardImageMapper.selectList(
+                        new LambdaQueryWrapper<HazardImage>()
+                                .eq(HazardImage::getHazardId, f.getId())
+                                .eq(HazardImage::getType, Constants.ImageType.REPORT)
+                ));
+            }
+            vo.setFollows(follows);
+        }
+
+        // 加载流转时间线
+        vo.setLogs(loadLogs(hazardId));
+
+        // 最近一次复核结论
+        HazardRecheck latest = hazardRecheckMapper.selectOne(
+                new LambdaQueryWrapper<HazardRecheck>()
+                        .eq(HazardRecheck::getHazardId, hazardId)
+                        .orderByDesc(HazardRecheck::getRecheckTime)
+                        .last("LIMIT 1")
+        );
+        if (latest != null) {
+            vo.setLatestRecheckResult(latest.getRecheckResult() == 1 ? "通过" : "不通过");
+        }
+        return vo;
+    }
+
+    /**
+     * 加载流转时间线(复用 HazardLogMapper)
+     */
+    private List<HazardLogVO> loadLogs(Long hazardId) {
+        List<HazardLog> logs = hazardLogMapper.selectByHazardId(hazardId);
+        if (logs.isEmpty()) {
+            return new ArrayList<>();
+        }
+        // 批量取操作人昵称
+        Set<Long> userIds = logs.stream().map(HazardLog::getUserId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> nameMap = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            List<User> users = userMapper.selectBatchIds(userIds);
+            for (User u : users) {
+                nameMap.put(u.getId(), u.getNickname());
+            }
+        }
+        return logs.stream().map(l -> {
+            HazardLogVO lv = new HazardLogVO();
+            lv.setId(l.getId());
+            lv.setHazardId(l.getHazardId());
+            lv.setUserId(l.getUserId());
+            lv.setUserName(nameMap.get(l.getUserId()));
+            lv.setAction(l.getAction());
+            lv.setActionName(Constants.LogAction.getActionName(l.getAction()));
+            lv.setContent(l.getContent());
+            lv.setRemark(l.getRemark());
+            lv.setCreateTime(l.getCreateTime());
+            return lv;
+        }).collect(Collectors.toList());
+    }
+
+    /**
+     * 填充停工窗口展示字段(名称/逾期实时计算)
+     */
+    private void enrichShutdownFields(HazardVO vo) {
+        if (vo == null) {
+            return;
+        }
+        vo.setAreaLevelName(Constants.AreaLevel.getLevelName(vo.getAreaLevel()));
+        vo.setCategoryName(Constants.ShutdownCategory.getCategoryName(vo.getShutdownCategory()));
+        vo.setRiskLevelName(Constants.RiskLevel.getRiskLevelName(vo.getRiskLevel()));
+
+        // 逾期实时计算兜底：未闭环 且 已过时限
+        boolean overdue = Objects.equals(vo.getOverdueFlag(), 1);
+        long overdueHours = 0L;
+        if (vo.getDeadlineTime() != null
+                && vo.getStatus() != null && vo.getStatus() != Constants.HazardStatus.CLOSED) {
+            LocalDateTime now = LocalDateTime.now();
+            if (now.isAfter(vo.getDeadlineTime())) {
+                overdue = true;
+                overdueHours = Duration.between(vo.getDeadlineTime(), now).toHours();
+            }
+        }
+        vo.setOverdue(overdue);
+        vo.setOverdueDuration(overdueHours);
+
+        // 停工记录补最近一次复核结论(用于列表/导出口径一致)
+        if (vo.getShutdownWindowId() != null && vo.getLatestRecheckResult() == null) {
+            HazardRecheck latest = hazardRecheckMapper.selectOne(
+                    new LambdaQueryWrapper<HazardRecheck>()
+                            .eq(HazardRecheck::getHazardId, vo.getId())
+                            .orderByDesc(HazardRecheck::getRecheckTime)
+                            .last("LIMIT 1")
+            );
+            if (latest != null) {
+                vo.setLatestRecheckResult(latest.getRecheckResult() == 1 ? "通过" : "不通过");
+            }
+        }
     }
 
     @Override
@@ -322,6 +687,17 @@ public class HazardServiceImpl implements HazardService {
         IPage<HazardVO> result = hazardMapper.selectHazardPage(pageParam, status, keyword);
         // 加载每个隐患的图片
         loadImagesForList(result.getRecords());
+        result.getRecords().forEach(this::enrichShutdownFields);
+        return PageResult.of(result);
+    }
+
+    @Override
+    public PageResult<HazardVO> getPageByQuery(Integer page, Integer size, HazardQueryDTO query) {
+        refreshOverdue();
+        Page<HazardVO> pageParam = new Page<>(page, size);
+        IPage<HazardVO> result = hazardMapper.selectHazardPageByQuery(pageParam, query);
+        loadImagesForList(result.getRecords());
+        result.getRecords().forEach(this::enrichShutdownFields);
         return PageResult.of(result);
     }
 
@@ -331,7 +707,25 @@ public class HazardServiceImpl implements HazardService {
         IPage<HazardVO> result = hazardMapper.selectUserHazards(pageParam, userId, status);
         // 加载每个隐患的图片
         loadImagesForList(result.getRecords());
+        result.getRecords().forEach(this::enrichShutdownFields);
         return PageResult.of(result);
+    }
+
+    /**
+     * 刷新逾期标记：未闭环 且 now>deadline 的停工记录置 overdue_flag=1
+     */
+    private void refreshOverdue() {
+        List<Hazard> list = hazardMapper.selectList(
+                new LambdaQueryWrapper<Hazard>()
+                        .isNotNull(Hazard::getDeadlineTime)
+                        .eq(Hazard::getOverdueFlag, 0)
+                        .ne(Hazard::getStatus, Constants.HazardStatus.CLOSED)
+                        .lt(Hazard::getDeadlineTime, LocalDateTime.now())
+        );
+        for (Hazard h : list) {
+            h.setOverdueFlag(1);
+            hazardMapper.updateById(h);
+        }
     }
 
     /**
@@ -367,7 +761,8 @@ public class HazardServiceImpl implements HazardService {
     public StatisticsVO getStatistics() {
         StatisticsVO vo = new StatisticsVO();
 
-        vo.setTotal(hazardMapper.selectCount(null).intValue());
+        // 排除跟进记录(is_follow=1)，保持与列表口径一致
+        vo.setTotal(hazardMapper.selectCount(mainRecordWrapper()).intValue());
         vo.setPending(countByStatus(Constants.HazardStatus.PENDING));
         vo.setPushed(countByStatus(Constants.HazardStatus.PUSHED));
         vo.setRectifying(countByStatus(Constants.HazardStatus.RECTIFYING));
@@ -380,15 +775,63 @@ public class HazardServiceImpl implements HazardService {
             vo.setRectifyRate((double) vo.getClosed() / vo.getTotal() * 100);
         }
 
+        // ==================== 停工窗口维度统计 ====================
+        // 口径：shutdown_window_id 非空 且 is_follow=0
+        refreshOverdue();
+        StatisticsVO.ShutdownStatistics sd = new StatisticsVO.ShutdownStatistics();
+        sd.setTotal(hazardMapper.selectCount(shutdownWrapper()).intValue());
+        sd.setRectifying(hazardMapper.selectCount(shutdownWrapper()
+                .eq(Hazard::getStatus, Constants.HazardStatus.RECTIFYING)).intValue());
+        sd.setRechecking(hazardMapper.selectCount(shutdownWrapper()
+                .eq(Hazard::getStatus, Constants.HazardStatus.RECHECKING)).intValue());
+        sd.setAccepting(hazardMapper.selectCount(shutdownWrapper()
+                .eq(Hazard::getStatus, Constants.HazardStatus.ACCEPTING)).intValue());
+        sd.setClosed(hazardMapper.selectCount(shutdownWrapper()
+                .eq(Hazard::getStatus, Constants.HazardStatus.CLOSED)).intValue());
+        sd.setOverdue(hazardMapper.selectCount(shutdownWrapper()
+                .eq(Hazard::getOverdueFlag, 1)).intValue());
+        sd.setKeyTrack(hazardMapper.selectCount(shutdownWrapper()
+                .eq(Hazard::getKeyTrack, 1)).intValue());
+        vo.setShutdown(sd);
+
         return vo;
+    }
+
+    /** 主记录查询条件(排除跟进记录) */
+    private LambdaQueryWrapper<Hazard> mainRecordWrapper() {
+        return new LambdaQueryWrapper<Hazard>().eq(Hazard::getIsFollow, 0);
+    }
+
+    /** 停工窗口主记录查询条件 */
+    private LambdaQueryWrapper<Hazard> shutdownWrapper() {
+        return new LambdaQueryWrapper<Hazard>()
+                .eq(Hazard::getIsFollow, 0)
+                .isNotNull(Hazard::getShutdownWindowId);
     }
 
     @Override
     public void exportExcel(OutputStream outputStream, Integer status, String keyword) {
         log.info("导出Excel, status: {}, keyword: {}", status, keyword);
+        List<HazardVO> hazardList = hazardMapper.selectHazardList(status, keyword);
+        writeHazardExcel(outputStream, hazardList);
+    }
 
+    @Override
+    public void exportExcelByQuery(OutputStream outputStream, HazardQueryDTO query) {
+        log.info("导出Excel(停工筛选): {}", query);
+        List<HazardVO> hazardList = hazardMapper.selectHazardListByQuery(query);
+        writeHazardExcel(outputStream, hazardList);
+    }
+
+    /**
+     * 统一的隐患 Excel 写出入口
+     * 所有导出(普通/停工筛选/批量)都走这里，保证停工字段与逾期口径一致，不会漂移。
+     */
+    private void writeHazardExcel(OutputStream outputStream, List<HazardVO> hazardList) {
         try {
-            List<HazardVO> hazardList = hazardMapper.selectHazardList(status, keyword);
+            // 刷新逾期标记，保证导出的逾期列与列表/统计一致
+            refreshOverdue();
+            hazardList.forEach(this::enrichShutdownFields);
             List<HazardExcelDTO> excelDataList = excelConverter.convertList(hazardList);
 
             EasyExcel.write(outputStream, HazardExcelDTO.class)
@@ -397,7 +840,6 @@ public class HazardServiceImpl implements HazardService {
                     .doWrite(excelDataList);
 
             log.info("Excel导出完成, 数据量: {}", excelDataList.size());
-
         } catch (Exception e) {
             log.error("Excel导出失败", e);
             throw BusinessException.of(ErrorCode.OPERATION_FAILED, "Excel导出失败");
@@ -470,6 +912,7 @@ public class HazardServiceImpl implements HazardService {
     private int countByStatus(int status) {
         return hazardMapper.selectCount(
                 new LambdaQueryWrapper<Hazard>()
+                        .eq(Hazard::getIsFollow, 0)
                         .eq(Hazard::getStatus, status)
         ).intValue();
     }
@@ -482,7 +925,7 @@ public class HazardServiceImpl implements HazardService {
 
         // 1. 基础统计
         DashboardStatisticsVO.BasicStatistics basic = new DashboardStatisticsVO.BasicStatistics();
-        basic.setTotal(hazardMapper.selectCount(null).intValue());
+        basic.setTotal(hazardMapper.selectCount(mainRecordWrapper()).intValue());
         basic.setPending(countByStatus(Constants.HazardStatus.PENDING));
         basic.setProcessing(
             countByStatus(Constants.HazardStatus.PUSHED) +
@@ -504,13 +947,13 @@ public class HazardServiceImpl implements HazardService {
         LocalDateTime todayEnd = today.plusDays(1).atStartOfDay();
 
         basic.setTodayNew(hazardMapper.selectCount(
-            new LambdaQueryWrapper<Hazard>()
+            mainRecordWrapper()
                 .ge(Hazard::getCreateTime, todayStart)
                 .lt(Hazard::getCreateTime, todayEnd)
         ).intValue());
 
         basic.setTodayClosed(hazardMapper.selectCount(
-            new LambdaQueryWrapper<Hazard>()
+            mainRecordWrapper()
                 .eq(Hazard::getStatus, Constants.HazardStatus.CLOSED)
                 .ge(Hazard::getAcceptTime, todayStart)
                 .lt(Hazard::getAcceptTime, todayEnd)
@@ -720,26 +1163,12 @@ public class HazardServiceImpl implements HazardService {
     @Override
     public void batchExportExcel(OutputStream outputStream, List<Long> hazardIds) {
         log.info("批量导出Excel, hazardIds: {}", hazardIds);
-
-        try {
-            List<HazardVO> hazardList = hazardMapper.selectHazardList(null, null);
-            List<HazardVO> filteredList = hazardList.stream()
+        // 与普通导出同源：查主记录列表后按选中ID过滤，再走统一写出(含停工字段与逾期口径)
+        List<HazardVO> hazardList = hazardMapper.selectHazardList(null, null);
+        List<HazardVO> filteredList = hazardList.stream()
                 .filter(h -> hazardIds.contains(h.getId()))
                 .collect(Collectors.toList());
-
-            List<HazardExcelDTO> excelDataList = excelConverter.convertList(filteredList);
-
-            EasyExcel.write(outputStream, HazardExcelDTO.class)
-                    .registerWriteHandler(new LongestMatchColumnWidthStyleStrategy())
-                    .sheet("隐患数据")
-                    .doWrite(excelDataList);
-
-            log.info("批量Excel导出完成, 数据量: {}", excelDataList.size());
-
-        } catch (Exception e) {
-            log.error("批量Excel导出失败", e);
-            throw BusinessException.of(ErrorCode.OPERATION_FAILED, "Excel导出失败");
-        }
+        writeHazardExcel(outputStream, filteredList);
     }
 
     @Override

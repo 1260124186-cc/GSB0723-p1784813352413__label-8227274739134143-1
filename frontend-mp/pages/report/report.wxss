@@ -495,3 +495,67 @@
   background: #E8E8E8;
   color: #999999;
 }
+
+/* ==================== 停工窗口字段 ==================== */
+
+.sd-field {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #F5F5F5;
+}
+
+.sd-field:last-child {
+  border-bottom: none;
+}
+
+.sd-label {
+  width: 140rpx;
+  font-size: 28rpx;
+  color: #333333;
+  flex-shrink: 0;
+}
+
+.sd-picker {
+  flex: 1;
+  font-size: 28rpx;
+  color: #555555;
+  padding: 8rpx 0;
+}
+
+.sd-input {
+  flex: 1;
+  font-size: 28rpx;
+  color: #333333;
+}
+
+.sd-empty {
+  flex: 1;
+  font-size: 26rpx;
+  color: #999999;
+}
+
+.sd-clear {
+  font-size: 26rpx;
+  color: #1890FF;
+  margin-left: 16rpx;
+}
+
+.sd-required {
+  color: #FF4D4F;
+  margin-left: 4rpx;
+}
+
+.sd-hint {
+  font-size: 22rpx;
+  color: #FA8C16;
+  line-height: 1.5;
+  padding: 8rpx 0 4rpx;
+}
+
+.sd-picker-time {
+  flex: 0 0 auto;
+  min-width: 120rpx;
+  margin-left: 16rpx;
+  color: #1890FF;
+}

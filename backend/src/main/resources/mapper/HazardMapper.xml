@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hazard.mapper.HazardMapper">
-    
+
     <!-- 隐患VO结果映射 -->
     <resultMap id="HazardVOResultMap" type="com.hazard.vo.HazardVO">
         <id property="id" column="id"/>
@@ -27,6 +27,19 @@
         <result property="acceptTime" column="accept_time"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
+        <!-- 停工窗口字段 -->
+        <result property="shutdownWindowId" column="shutdown_window_id"/>
+        <result property="windowNo" column="window_no"/>
+        <result property="areaLevel" column="area_level"/>
+        <result property="checkPoint" column="check_point"/>
+        <result property="shutdownCategory" column="shutdown_category"/>
+        <result property="riskLevel" column="risk_level"/>
+        <result property="isFollow" column="is_follow"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="keyTrack" column="key_track"/>
+        <result property="deadlineTime" column="deadline_time"/>
+        <result property="overdueFlag" column="overdue_flag"/>
+        <result property="recheckFailCount" column="recheck_fail_count"/>
         <!-- 关联的图片列表 -->
         <collection property="images" ofType="com.hazard.entity.HazardImage">
             <id property="id" column="image_id"/>
@@ -44,16 +57,20 @@
             <result property="category" column="reg_category"/>
         </collection>
     </resultMap>
-    
+
     <!-- 基础查询SQL片段 -->
     <sql id="baseSelect">
-        SELECT 
+        SELECT
             h.id, h.hazard_no, h.reporter_id, h.description, h.ai_analysis,
             h.status, h.current_level, h.assignee_id,
             h.rectify_desc, h.rectify_time, h.rectify_user_id,
             h.review_user_id, h.review_time,
             h.accept_user_id, h.accept_time,
             h.create_time, h.update_time,
+            h.factory_area, h.hazard_type, h.severity,
+            h.shutdown_window_id, h.window_no, h.area_level, h.check_point,
+            h.shutdown_category, h.risk_level, h.is_follow, h.parent_id,
+            h.key_track, h.deadline_time, h.overdue_flag, h.recheck_fail_count,
             -- 上报人信息
             reporter.nickname AS reporter_name,
             reporter.level AS reporter_level,
@@ -72,11 +89,83 @@
         LEFT JOIN t_user reviewer ON h.review_user_id = reviewer.id
         LEFT JOIN t_user accepter ON h.accept_user_id = accepter.id
     </sql>
-    
+
+    <!-- 停工窗口筛选条件(动态) -->
+    <sql id="shutdownFilter">
+        <if test="q.status != null">
+            AND h.status = #{q.status}
+        </if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                h.hazard_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR h.description LIKE CONCAT('%', #{q.keyword}, '%')
+                OR reporter.nickname LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.windowNo != null and q.windowNo != ''">
+            AND h.window_no LIKE CONCAT('%', #{q.windowNo}, '%')
+        </if>
+        <if test="q.deviceCode != null and q.deviceCode != ''">
+            AND h.window_no LIKE CONCAT('JG-', #{q.deviceCode}, '-%')
+        </if>
+        <if test="q.areaLevel != null">
+            AND h.area_level = #{q.areaLevel}
+        </if>
+        <if test="q.keyTrack != null">
+            AND h.key_track = #{q.keyTrack}
+        </if>
+        <if test="q.overdue != null">
+            AND h.overdue_flag = #{q.overdue}
+        </if>
+        <if test="q.shutdownOnly != null and q.shutdownOnly == 1">
+            AND h.shutdown_window_id IS NOT NULL
+        </if>
+        <if test="q.severity != null">
+            AND h.severity = #{q.severity}
+        </if>
+        <if test="q.factoryArea != null and q.factoryArea != ''">
+            AND h.factory_area = #{q.factoryArea}
+        </if>
+        <if test="q.startDate != null and q.startDate != ''">
+            AND h.create_time &gt;= #{q.startDate}
+        </if>
+        <if test="q.endDate != null and q.endDate != ''">
+            AND h.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+        </if>
+    </sql>
+
+    <!-- 分页查询(带停工筛选，仅主记录) -->
+    <select id="selectHazardPageByQuery" resultType="com.hazard.vo.HazardVO">
+        <include refid="baseSelect"/>
+        <where>
+            h.is_follow = 0
+            <include refid="shutdownFilter"/>
+        </where>
+        ORDER BY h.create_time DESC
+    </select>
+
+    <!-- 列表查询(带停工筛选，仅主记录，用于导出) -->
+    <select id="selectHazardListByQuery" resultType="com.hazard.vo.HazardVO">
+        <include refid="baseSelect"/>
+        <where>
+            h.is_follow = 0
+            <include refid="shutdownFilter"/>
+        </where>
+        ORDER BY h.create_time DESC
+    </select>
+
+    <!-- 查询主记录的跟进列表 -->
+    <select id="selectFollowList" resultType="com.hazard.vo.HazardVO">
+        <include refid="baseSelect"/>
+        WHERE h.parent_id = #{parentId} AND h.is_follow = 1
+        ORDER BY h.create_time ASC
+    </select>
+
     <!-- 分页查询隐患列表 -->
     <select id="selectHazardPage" resultType="com.hazard.vo.HazardVO">
         <include refid="baseSelect"/>
         <where>
+            h.is_follow = 0
             <if test="status != null">
                 AND h.status = #{status}
             </if>
@@ -90,16 +179,20 @@
         </where>
         ORDER BY h.create_time DESC
     </select>
-    
+
     <!-- 查询隐患详情 -->
     <select id="selectHazardDetail" resultMap="HazardVOResultMap">
-        SELECT 
+        SELECT
             h.id, h.hazard_no, h.reporter_id, h.description, h.ai_analysis,
             h.status, h.current_level, h.assignee_id,
             h.rectify_desc, h.rectify_time, h.rectify_user_id,
             h.review_user_id, h.review_time,
             h.accept_user_id, h.accept_time,
             h.create_time, h.update_time,
+            h.factory_area, h.hazard_type, h.severity,
+            h.shutdown_window_id, h.window_no, h.area_level, h.check_point,
+            h.shutdown_category, h.risk_level, h.is_follow, h.parent_id,
+            h.key_track, h.deadline_time, h.overdue_flag, h.recheck_fail_count,
             -- 用户信息
             reporter.nickname AS reporter_name,
             reporter.level AS reporter_level,
@@ -129,11 +222,11 @@
         LEFT JOIN t_regulation reg ON hr.regulation_id = reg.id
         WHERE h.id = #{hazardId}
     </select>
-    
+
     <!-- 查询用户相关的隐患 -->
     <select id="selectUserHazards" resultType="com.hazard.vo.HazardVO">
         <include refid="baseSelect"/>
-        WHERE (
+        WHERE h.is_follow = 0 AND (
             h.reporter_id = #{userId}
             OR h.assignee_id = #{userId}
             OR h.rectify_user_id = #{userId}
@@ -146,11 +239,12 @@
         </if>
         ORDER BY h.create_time DESC
     </select>
-    
+
     <!-- 查询隐患列表（不分页，用于导出） -->
     <select id="selectHazardList" resultType="com.hazard.vo.HazardVO">
         <include refid="baseSelect"/>
         <where>
+            h.is_follow = 0
             <if test="status != null">
                 AND h.status = #{status}
             </if>
@@ -164,5 +258,5 @@
         </where>
         ORDER BY h.create_time DESC
     </select>
-    
+
 </mapper>

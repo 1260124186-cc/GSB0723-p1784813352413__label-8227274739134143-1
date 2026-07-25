@@ -21,7 +21,9 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./backend/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./backend/sql/init_all.sql:/docker-entrypoint-initdb.d/02-init-data.sql:ro
+      - ./backend/sql/extend_schema.sql:/docker-entrypoint-initdb.d/02-extend-schema.sql:ro
+      - ./backend/sql/shutdown_window.sql:/docker-entrypoint-initdb.d/03-shutdown-window.sql:ro
+      - ./backend/sql/init_all.sql:/docker-entrypoint-initdb.d/04-init-data.sql:ro
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
