@@ -1,7 +1,9 @@
 package com.hazard.service;
 
 import com.hazard.common.PageResult;
+import com.hazard.dto.HazardQueryDTO;
 import com.hazard.dto.HazardSubmitDTO;
+import com.hazard.dto.RecheckDTO;
 import com.hazard.dto.RectifyDTO;
 import com.hazard.dto.ReviewDTO;
 import com.hazard.vo.ApprovalRecordVO;
@@ -43,6 +45,11 @@ public interface HazardService {
     void review(Long hazardId, ReviewDTO dto);
 
     /**
+     * 复核(停工窗口高风险隐患整改后，替代复查)
+     */
+    void recheck(Long hazardId, RecheckDTO dto);
+
+    /**
      * 验收
      */
     void accept(Long hazardId, ReviewDTO dto);
@@ -58,6 +65,11 @@ public interface HazardService {
     PageResult<HazardVO> getPage(Integer page, Integer size, Integer status, String keyword);
 
     /**
+     * 分页查询(带停工窗口筛选)
+     */
+    PageResult<HazardVO> getPageByQuery(Integer page, Integer size, HazardQueryDTO query);
+
+    /**
      * 查询用户相关隐患
      */
     PageResult<HazardVO> getUserHazards(Long userId, Integer page, Integer size, Integer status);
@@ -71,6 +83,11 @@ public interface HazardService {
      * 导出Excel
      */
     void exportExcel(OutputStream outputStream, Integer status, String keyword);
+
+    /**
+     * 导出Excel(带停工窗口筛选)
+     */
+    void exportExcelByQuery(OutputStream outputStream, HazardQueryDTO query);
 
     // ==================== 新增方法 ====================
 

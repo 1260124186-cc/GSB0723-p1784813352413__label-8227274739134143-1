@@ -66,4 +66,33 @@ public class HazardVO {
     // 关联数据
     private List<HazardImage> images;
     private List<Regulation> regulations;
+
+    // ==================== 停工窗口相关 ====================
+    private Long shutdownWindowId;
+    private String windowNo;
+    private Integer areaLevel;
+    private String areaLevelName;
+    private String checkPoint;
+    private Integer shutdownCategory;
+    private String categoryName;
+    private Integer riskLevel;
+    private String riskLevelName;
+    private Integer isFollow;
+    private Long parentId;
+    private Integer keyTrack;
+    private LocalDateTime deadlineTime;
+    private Integer overdueFlag;
+    /** 是否逾期(实时计算兜底) */
+    private Boolean overdue;
+    /** 逾期时长(小时，未逾期为0) */
+    private Long overdueDuration;
+    private Integer recheckFailCount;
+    /** 最近一次复核结论(通过/不通过/-) */
+    private String latestRecheckResult;
+
+    // 跟进列表(仅详情返回)
+    private List<HazardVO> follows;
+
+    // 流转时间线(仅详情返回)
+    private List<HazardLogVO> logs;
 }

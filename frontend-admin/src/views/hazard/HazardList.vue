@@ -73,12 +73,85 @@
           />
         </el-form-item>
 
+        <el-form-item label="窗口编号">
+          <el-input
+            v-model="searchForm.windowNo"
+            placeholder="停工窗口编号"
+            clearable
+            style="width: 200px"
+          />
+        </el-form-item>
+
+        <el-form-item label="装置">
+          <el-select
+            v-model="searchForm.deviceCode"
+            placeholder="全部装置"
+            clearable
+            style="width: 150px"
+          >
+            <el-option
+              v-for="item in deviceOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="区域等级">
+          <el-select
+            v-model="searchForm.areaLevel"
+            placeholder="全部区域"
+            clearable
+            style="width: 130px"
+          >
+            <el-option
+              v-for="item in areaLevelOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="重点跟踪">
+          <el-select
+            v-model="searchForm.keyTrack"
+            placeholder="全部"
+            clearable
+            style="width: 110px"
+          >
+            <el-option label="是" :value="1" />
+            <el-option label="否" :value="0" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="逾期">
+          <el-select
+            v-model="searchForm.overdue"
+            placeholder="全部"
+            clearable
+            style="width: 110px"
+          >
+            <el-option label="已逾期" :value="1" />
+            <el-option label="未逾期" :value="0" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="仅停工窗口">
+          <el-switch v-model="searchForm.shutdownOnly" :active-value="1" :inactive-value="null" />
+        </el-form-item>
+
         <el-form-item>
           <el-button type="primary" @click="handleSearch">
             <el-icon><Search /></el-icon>
             搜索
           </el-button>
           <el-button @click="handleReset">重置</el-button>
+          <el-button type="success" @click="handleExport">
+            <el-icon><Download /></el-icon>
+            导出Excel
+          </el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -159,6 +232,27 @@
             <span :class="['status-tag', getStatusClass(row.status)]">
               {{ getStatusText(row.status) }}
             </span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="窗口编号" width="180">
+          <template #default="{ row }">
+            <span>{{ row.windowNo || '-' }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="区域等级" width="90">
+          <template #default="{ row }">
+            <span>{{ row.shutdownWindowId ? (row.areaLevelName || '-') : '-' }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="标记" width="150">
+          <template #default="{ row }">
+            <el-tag v-if="row.riskLevel === 1" type="danger" size="small" style="margin-right: 4px">高风险</el-tag>
+            <el-tag v-if="row.keyTrack === 1" type="warning" size="small" style="margin-right: 4px">重点跟踪</el-tag>
+            <el-tag v-if="row.overdue" type="danger" effect="dark" size="small">逾期</el-tag>
+            <span v-if="!row.riskLevel && !row.keyTrack && !row.overdue" class="text-placeholder">-</span>
           </template>
         </el-table-column>
 
@@ -336,7 +430,13 @@ const searchForm = reactive({
   hazardNo: '',
   status: null,
   severity: null,
-  factoryArea: null
+  factoryArea: null,
+  windowNo: '',
+  deviceCode: null,
+  areaLevel: null,
+  keyTrack: null,
+  overdue: null,
+  shutdownOnly: null
 })
 
 // 日期范围
@@ -350,7 +450,23 @@ const statusOptions = [
   { label: '待复查', value: 3 },
   { label: '待验收', value: 4 },
   { label: '已闭环', value: 5 },
-  { label: '已驳回', value: 6 }
+  { label: '已驳回', value: 6 },
+  { label: '待复核', value: 7 }
+]
+
+// 装置选项
+const deviceOptions = [
+  { label: '乙烯裂解一区', value: 'YLQ1' },
+  { label: '乙烯裂解二区', value: 'YLQ2' },
+  { label: '芳烃抽提', value: 'FCT' },
+  { label: '公用工程', value: 'GY' }
+]
+
+// 区域等级选项(公用工程按装置+班次口径拆出，不再作为区域等级)
+const areaLevelOptions = [
+  { label: '甲类', value: 1 },
+  { label: '乙类', value: 2 },
+  { label: '丙类', value: 3 }
 ]
 
 // 严重度选项
@@ -409,6 +525,24 @@ const currentApprovalLevelText = computed(() => {
   return `第${level}级 - ${levelNames[level] || '未知'}`
 })
 
+// 构造筛选参数（列表与导出同源）
+function buildFilterParams() {
+  return {
+    keyword: searchForm.hazardNo || undefined,
+    status: searchForm.status ?? undefined,
+    windowNo: searchForm.windowNo || undefined,
+    deviceCode: searchForm.deviceCode || undefined,
+    areaLevel: searchForm.areaLevel ?? undefined,
+    keyTrack: searchForm.keyTrack ?? undefined,
+    overdue: searchForm.overdue ?? undefined,
+    shutdownOnly: searchForm.shutdownOnly ?? undefined,
+    severity: searchForm.severity ?? undefined,
+    factoryArea: searchForm.factoryArea || undefined,
+    startDate: dateRange.value?.[0] || undefined,
+    endDate: dateRange.value?.[1] || undefined
+  }
+}
+
 // 加载数据
 async function loadData() {
   loading.value = true
@@ -417,12 +551,7 @@ async function loadData() {
     const params = {
       current: pagination.current,
       size: pagination.size,
-      hazardNo: searchForm.hazardNo || undefined,
-      status: searchForm.status ?? undefined,
-      severity: searchForm.severity ?? undefined,
-      factoryArea: searchForm.factoryArea || undefined,
-      startDate: dateRange.value?.[0] || undefined,
-      endDate: dateRange.value?.[1] || undefined
+      ...buildFilterParams()
     }
 
     const res = await getHazardList(params)
@@ -457,20 +586,23 @@ function handleReset() {
   searchForm.status = null
   searchForm.severity = null
   searchForm.factoryArea = null
+  searchForm.windowNo = ''
+  searchForm.deviceCode = null
+  searchForm.areaLevel = null
+  searchForm.keyTrack = null
+  searchForm.overdue = null
+  searchForm.shutdownOnly = null
   dateRange.value = []
   pagination.current = 1
   loadData()
 }
 
-// 导出
+// 导出（与列表同源筛选）
 async function handleExport() {
   try {
     ElMessage.info('正在导出...')
 
-    const params = {
-      keyword: searchForm.hazardNo || undefined,
-      status: searchForm.status ?? undefined
-    }
+    const params = buildFilterParams()
 
     const response = await exportHazards(params)
 
@@ -636,7 +768,8 @@ function getStatusText(status) {
     3: '待复查',
     4: '待验收',
     5: '已闭环',
-    6: '已驳回'
+    6: '已驳回',
+    7: '待复核'
   }
   return map[status] || '未知'
 }
@@ -650,7 +783,8 @@ function getStatusClass(status) {
     3: 'status-reviewing',
     4: 'status-accepting',
     5: 'status-closed',
-    6: 'status-rejected'
+    6: 'status-rejected',
+    7: 'status-rechecking'
   }
   return map[status] || ''
 }
@@ -790,6 +924,11 @@ onMounted(() => {
 .status-rejected {
   background: #FFF1F0;
   color: #FF4D4F;
+}
+
+.status-rechecking {
+  background: #FFF0F6;
+  color: #C41D7F;
 }
 
 // 严重度标签样式

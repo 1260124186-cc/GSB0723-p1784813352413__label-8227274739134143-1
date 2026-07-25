@@ -73,6 +73,68 @@ public class Hazard implements Serializable {
      */
     private Integer closeDuration;
 
+    // ==================== 停工窗口相关字段 ====================
+
+    /**
+     * 关联停工窗口ID (NULL=日常隐患)
+     */
+    private Long shutdownWindowId;
+
+    /**
+     * 停工窗口编号(冗余)
+     */
+    private String windowNo;
+
+    /**
+     * 区域等级 (1甲类 2乙类 3丙类 4公用工程)
+     */
+    private Integer areaLevel;
+
+    /**
+     * 检查点位
+     */
+    private String checkPoint;
+
+    /**
+     * 停工隐患分类 (1动火隔离 2临时用电 3盲板标识 4受限空间监护)
+     */
+    private Integer shutdownCategory;
+
+    /**
+     * 风险等级 (0普通 1高风险)
+     */
+    private Integer riskLevel;
+
+    /**
+     * 记录类型 (0主记录 1跟进记录)
+     */
+    private Integer isFollow;
+
+    /**
+     * 跟进记录指向的主记录ID
+     */
+    private Long parentId;
+
+    /**
+     * 重点跟踪 (0否 1是)
+     */
+    private Integer keyTrack;
+
+    /**
+     * 整改时限
+     */
+    private LocalDateTime deadlineTime;
+
+    /**
+     * 逾期标记 (0未逾期 1已逾期)
+     */
+    private Integer overdueFlag;
+
+    /**
+     * 复核不通过累计次数
+     */
+    private Integer recheckFailCount;
+
     /**
      * 隐患描述
      */

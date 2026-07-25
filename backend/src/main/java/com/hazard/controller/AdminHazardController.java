@@ -2,6 +2,7 @@ package com.hazard.controller;
 
 import com.hazard.common.PageResult;
 import com.hazard.common.Result;
+import com.hazard.dto.HazardQueryDTO;
 import com.hazard.service.HazardService;
 import com.hazard.vo.ApprovalRecordVO;
 import com.hazard.vo.DashboardStatisticsVO;
@@ -46,9 +47,33 @@ public class AdminHazardController {
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,
             @RequestParam(required = false) Integer status,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String windowNo,
+            @RequestParam(required = false) String deviceCode,
+            @RequestParam(required = false) Integer areaLevel,
+            @RequestParam(required = false) Integer keyTrack,
+            @RequestParam(required = false) Integer overdue,
+            @RequestParam(required = false) Integer shutdownOnly,
+            @RequestParam(required = false) Integer severity,
+            @RequestParam(required = false) String factoryArea,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) {
 
-        PageResult<HazardVO> page = hazardService.getPage(current, size, status, keyword);
+        HazardQueryDTO query = new HazardQueryDTO();
+        query.setStatus(status);
+        query.setKeyword(keyword);
+        query.setWindowNo(windowNo);
+        query.setDeviceCode(deviceCode);
+        query.setAreaLevel(areaLevel);
+        query.setKeyTrack(keyTrack);
+        query.setOverdue(overdue);
+        query.setShutdownOnly(shutdownOnly);
+        query.setSeverity(severity);
+        query.setFactoryArea(factoryArea);
+        query.setStartDate(startDate);
+        query.setEndDate(endDate);
+
+        PageResult<HazardVO> page = hazardService.getPageByQuery(current, size, query);
         return Result.success(page);
     }
 
@@ -75,6 +100,16 @@ public class AdminHazardController {
     public void export(
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String windowNo,
+            @RequestParam(required = false) String deviceCode,
+            @RequestParam(required = false) Integer areaLevel,
+            @RequestParam(required = false) Integer keyTrack,
+            @RequestParam(required = false) Integer overdue,
+            @RequestParam(required = false) Integer shutdownOnly,
+            @RequestParam(required = false) Integer severity,
+            @RequestParam(required = false) String factoryArea,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
             HttpServletResponse response) {
 
         try {
@@ -83,8 +118,21 @@ public class AdminHazardController {
             response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
             response.setHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(filename, StandardCharsets.UTF_8));
 
-            // 导出Excel
-            hazardService.exportExcel(response.getOutputStream(), status, keyword);
+            // 导出Excel(与列表同源筛选)
+            HazardQueryDTO query = new HazardQueryDTO();
+            query.setStatus(status);
+            query.setKeyword(keyword);
+            query.setWindowNo(windowNo);
+            query.setDeviceCode(deviceCode);
+            query.setAreaLevel(areaLevel);
+            query.setKeyTrack(keyTrack);
+            query.setOverdue(overdue);
+            query.setShutdownOnly(shutdownOnly);
+            query.setSeverity(severity);
+            query.setFactoryArea(factoryArea);
+            query.setStartDate(startDate);
+            query.setEndDate(endDate);
+            hazardService.exportExcelByQuery(response.getOutputStream(), query);
 
         } catch (IOException e) {
             log.error("导出Excel失败", e);

@@ -1,12 +1,23 @@
 <!-- 隐患详情页面 -->
 <view class="container" wx:if="{{!loading && hazard}}">
+  <!-- 高风险/重点跟踪/逾期 状态提示 -->
+  <view class="alert-banner" wx:if="{{hazard.riskLevel === 1 || hazard.keyTrack === 1 || hazard.overdue}}">
+    <text class="alert-icon">⚠</text>
+    <text class="alert-text">
+      <text wx:if="{{hazard.riskLevel === 1}}">高风险 </text>
+      <text wx:if="{{hazard.keyTrack === 1}}">重点跟踪 </text>
+      <text wx:if="{{hazard.overdue}}">已逾期{{hazard.overdueDuration}}小时 </text>
+      · 请重点关注
+    </text>
+  </view>
+
   <!-- 基本信息 -->
   <view class="card">
     <view class="card-header">
       <text class="hazard-no">{{hazard.hazardNo}}</text>
       <text class="status-tag {{hazard.statusClass}}">{{hazard.statusText}}</text>
     </view>
-    
+
     <view class="info-row">
       <text class="label">上报人:</text>
       <text class="value">{{hazard.reporterName}}</text>
@@ -29,11 +40,67 @@
     </view>
   </view>
 
+  <!-- 停工窗口信息 -->
+  <view class="card" wx:if="{{hazard.shutdownWindowId}}">
+    <view class="card-title">停工窗口信息</view>
+    <view class="info-row">
+      <text class="label">窗口编号:</text>
+      <text class="value">{{hazard.windowNo}}</text>
+    </view>
+    <view class="info-row">
+      <text class="label">区域等级:</text>
+      <text class="value">{{hazard.areaLevelName}}</text>
+    </view>
+    <view class="info-row">
+      <text class="label">检查点位:</text>
+      <text class="value">{{hazard.checkPoint || '-'}}</text>
+    </view>
+    <view class="info-row">
+      <text class="label">隐患分类:</text>
+      <text class="value">{{hazard.categoryName}}</text>
+    </view>
+    <view class="info-row">
+      <text class="label">风险等级:</text>
+      <text class="value">{{hazard.riskLevelName}}</text>
+    </view>
+    <view class="info-row" wx:if="{{hazard.deadlineTimeText}}">
+      <text class="label">整改时限:</text>
+      <text class="value">{{hazard.deadlineTimeText}}</text>
+    </view>
+    <view class="info-row" wx:if="{{hazard.latestRecheckResult}}">
+      <text class="label">最近复核:</text>
+      <text class="value">{{hazard.latestRecheckResult}}</text>
+    </view>
+  </view>
+
+  <!-- 跟进记录 -->
+  <view class="card" wx:if="{{hazard.follows && hazard.follows.length > 0}}">
+    <view class="card-title">跟进记录（{{hazard.follows.length}}）</view>
+    <view class="follow-item" wx:for="{{hazard.follows}}" wx:key="id">
+      <view class="follow-head">
+        <text class="follow-reporter">{{item.reporterName}}</text>
+        <text class="follow-time">{{item.createTime}}</text>
+      </view>
+      <text class="follow-desc">{{item.description}}</text>
+      <view class="image-grid" wx:if="{{item.images && item.images.length > 0}}">
+        <image
+          wx:for="{{item.images}}"
+          wx:for-item="img"
+          wx:key="id"
+          src="{{img.imageUrl}}"
+          mode="aspectFill"
+          bindtap="previewImage"
+          data-url="{{img.imageUrl}}"
+        ></image>
+      </view>
+    </view>
+  </view>
+
   <!-- 上报图片 -->
   <view class="card">
     <view class="card-title">上报图片</view>
     <view class="image-grid">
-      <image 
+      <image
         wx:for="{{hazard.images}}"
         wx:key="id"
         src="{{item.imageUrl}}"
@@ -122,38 +189,45 @@
   </view>
 
   <!-- 操作按钮 -->
-  <view class="action-bar" wx:if="{{canPush || canAssign || canRectify || canReview || canAccept}}">
+  <view class="action-bar" wx:if="{{canPush || canAssign || canRectify || canReview || canAccept || canRecheck}}">
     <view class="action-btns">
       <!-- 推送按钮 -->
-      <button 
+      <button
         wx:if="{{canPush}}"
         class="btn-action btn-push"
         bindtap="handlePush"
       >推送到{{hazard.currentLevel + 1}}级</button>
 
       <!-- 指派整改人按钮 -->
-      <button 
+      <button
         wx:if="{{canAssign}}"
         class="btn-action btn-assign"
         bindtap="showAssignPopup"
       >指派整改人</button>
 
       <!-- 提交整改按钮 -->
-      <button 
+      <button
         wx:if="{{canRectify}}"
         class="btn-action btn-rectify"
         bindtap="goToRectify"
       >提交整改</button>
 
       <!-- 复查按钮 -->
-      <button 
+      <button
         wx:if="{{canReview}}"
         class="btn-action btn-review"
         bindtap="showReviewPopup"
       >复查</button>
 
+      <!-- 复核按钮(停工高风险) -->
+      <button
+        wx:if="{{canRecheck}}"
+        class="btn-action btn-review"
+        bindtap="showRecheckPopup"
+      >复核</button>
+
       <!-- 验收按钮 -->
-      <button 
+      <button
         wx:if="{{canAccept}}"
         class="btn-action btn-accept"
         bindtap="showAcceptPopup"
@@ -162,7 +236,7 @@
   </view>
 
   <!-- 无操作权限提示 -->
-  <view class="no-permission-tip" wx:if="{{!canPush && !canAssign && !canRectify && !canReview && !canAccept && hazard.status !== STATUS.CLOSED}}">
+  <view class="no-permission-tip" wx:if="{{!canPush && !canAssign && !canRectify && !canReview && !canAccept && !canRecheck && hazard.status !== STATUS.CLOSED}}">
     <text class="tip-text">您当前无法操作此隐患</text>
     <text class="tip-reason" wx:if="{{currentUser && currentUser.level < hazard.currentLevel}}">
       原因：您的层级({{currentUser.level}}级)低于隐患当前处理层级({{hazard.currentLevel}}级)
@@ -186,7 +260,7 @@
     <text class="popup-close" bindtap="hideAssignPopup">×</text>
   </view>
   <view class="popup-body">
-    <view 
+    <view
       class="user-item {{selectedAssigneeId === item.id ? 'selected' : ''}}"
       wx:for="{{assignableUsers}}"
       wx:key="id"
@@ -216,11 +290,11 @@
 <view class="popup-mask" wx:if="{{showReviewPopup}}" bindtap="hideReviewPopup"></view>
 <view class="popup-content {{showReviewPopup ? 'show' : ''}}">
   <view class="popup-header">
-    <text class="popup-title">{{reviewType === 'review' ? '复查' : '验收'}}</text>
+    <text class="popup-title">{{reviewType === 'review' ? '复查' : (reviewType === 'recheck' ? '复核' : '验收')}}</text>
     <text class="popup-close" bindtap="hideReviewPopup">×</text>
   </view>
   <view class="popup-body">
-    <textarea 
+    <textarea
       class="remark-input"
       placeholder="请输入备注(不通过时必填)"
       value="{{reviewRemark}}"

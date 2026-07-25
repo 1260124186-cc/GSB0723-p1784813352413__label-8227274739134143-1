@@ -6,13 +6,13 @@
       <text class="section-title">1. 上传隐患图片</text>
       <text class="section-tip">最多9张</text>
     </view>
-    
+
     <view class="image-grid">
       <!-- 已上传的图片 -->
       <view class="image-item" wx:for="{{images}}" wx:key="index">
-        <image 
-          class="image-preview" 
-          src="{{item.path}}" 
+        <image
+          class="image-preview"
+          src="{{item.path}}"
           mode="aspectFill"
           bindtap="previewImage"
           data-index="{{index}}"
@@ -24,7 +24,7 @@
         <!-- 删除按钮 -->
         <view class="image-delete" catchtap="deleteImage" data-index="{{index}}">×</view>
       </view>
-      
+
       <!-- 添加按钮 -->
       <view class="image-add" bindtap="chooseImage" wx:if="{{images.length < 9}}">
         <text class="add-icon">+</text>
@@ -39,7 +39,7 @@
       <text class="section-title">2. AI智能分析</text>
       <text class="section-tip" wx:if="{{images.length > 1}}">将分析{{images.length}}张图片</text>
     </view>
-    
+
     <!-- 分析中状态 -->
     <view class="ai-analyzing" wx:if="{{analyzing}}">
       <view class="analyzing-animation">
@@ -50,11 +50,11 @@
       <text class="analyzing-text">AI分析中 ({{currentAnalyzingIndex}}/{{totalAnalyzingCount}})</text>
       <text class="analyzing-tip">正在识别图片中的安全隐患...</text>
     </view>
-    
+
     <!-- 分析按钮 -->
-    <button 
+    <button
       wx:else
-      class="ai-btn" 
+      class="ai-btn"
       bindtap="startAiAnalysis"
       disabled="{{images.length === 0}}"
     >
@@ -86,7 +86,7 @@
           </view>
         </view>
       </view>
-      
+
       <!-- 无隐患时显示安全标识 -->
       <view wx:else class="ai-safe-result">
         <view class="safe-icon">✓</view>
@@ -102,9 +102,9 @@
       <text class="section-title">3. 选择违反法规</text>
       <text class="section-tip">可多选</text>
     </view>
-    
+
     <view class="regulation-list" wx:if="{{regulations.length > 0}}">
-      <view 
+      <view
         class="regulation-item {{item.selected ? 'selected' : ''}}"
         wx:for="{{regulations}}"
         wx:key="id"
@@ -131,8 +131,8 @@
       <text class="section-title">4. 隐患描述</text>
       <text class="section-tip required">*必填</text>
     </view>
-    
-    <textarea 
+
+    <textarea
       class="description-input"
       placeholder="请详细描述隐患情况、位置等信息..."
       value="{{description}}"
@@ -142,10 +142,94 @@
     <text class="word-count">{{description.length}}/500</text>
   </view>
 
+  <!-- 步骤5: 停工窗口(可选) -->
+  <view class="section">
+    <view class="section-header">
+      <text class="section-title">5. 停工窗口（可选）</text>
+      <text class="section-tip">停工检修期间填写</text>
+    </view>
+
+    <view class="sd-field">
+      <text class="sd-label">窗口编号</text>
+      <picker
+        wx:if="{{shutdownWindows.length > 0}}"
+        mode="selector"
+        range="{{shutdownWindows}}"
+        range-key="windowNo"
+        value="{{windowIndex}}"
+        bindchange="onWindowChange"
+      >
+        <view class="sd-picker">
+          {{windowIndex >= 0 ? shutdownWindows[windowIndex].windowNo : '请选择停工窗口（不选=日常隐患）'}}
+        </view>
+      </picker>
+      <text wx:else class="sd-empty">当前无有效停工窗口</text>
+      <text wx:if="{{windowIndex >= 0}}" class="sd-clear" bindtap="clearWindow">清除</text>
+    </view>
+
+    <!-- 选了窗口才展示停工相关字段 -->
+    <block wx:if="{{shutdownWindowId}}">
+      <view class="sd-field">
+        <text class="sd-label">区域等级<text class="sd-required">*</text></text>
+        <picker
+          mode="selector"
+          range="{{areaLevelOptions}}"
+          range-key="label"
+          value="{{areaLevelIndex}}"
+          bindchange="onAreaLevelChange"
+        >
+          <view class="sd-picker">
+            {{areaLevelIndex >= 0 ? areaLevelOptions[areaLevelIndex].label : '请选择区域等级'}}
+          </view>
+        </picker>
+      </view>
+
+      <view class="sd-field">
+        <text class="sd-label">检查点位<text class="sd-required">*</text></text>
+        <input
+          class="sd-input"
+          placeholder="请输入检查点位"
+          value="{{checkPoint}}"
+          bindinput="inputCheckPoint"
+        />
+      </view>
+
+      <view class="sd-field">
+        <text class="sd-label">隐患分类<text class="sd-required">*</text></text>
+        <picker
+          mode="selector"
+          range="{{categoryOptions}}"
+          range-key="label"
+          value="{{categoryIndex}}"
+          bindchange="onCategoryChange"
+        >
+          <view class="sd-picker">
+            {{categoryIndex >= 0 ? categoryOptions[categoryIndex].label : '请选择停工隐患分类'}}
+          </view>
+        </picker>
+      </view>
+
+      <!-- 人工整改时限(可选) -->
+      <view class="sd-field">
+        <text class="sd-label">整改时限</text>
+        <picker mode="date" value="{{manualDeadline}}" bindchange="onDeadlineDateChange">
+          <view class="sd-picker">{{manualDeadline ? manualDeadline : '默认按区域/班次口径，可手工指定'}}</view>
+        </picker>
+        <picker wx:if="{{manualDeadline}}" mode="time" bindchange="onDeadlineTimeChange">
+          <view class="sd-picker sd-picker-time">{{manualDeadline.split(' ')[1] || '选时刻'}}</view>
+        </picker>
+        <text wx:if="{{manualDeadline}}" class="sd-clear" bindtap="clearManualDeadline">清除</text>
+      </view>
+      <view class="sd-hint">
+        <text>指定更短时限直接生效；指定更长时限仅班组长及以上可保存{{userLevel >= 2 ? '（当前可保存）' : '（当前无权限，请勿延长）'}}</text>
+      </view>
+    </block>
+  </view>
+
   <!-- 提交按钮 -->
   <view class="submit-section">
-    <button 
-      class="btn-primary" 
+    <button
+      class="btn-primary"
       bindtap="submit"
       disabled="{{submitting}}"
     >
