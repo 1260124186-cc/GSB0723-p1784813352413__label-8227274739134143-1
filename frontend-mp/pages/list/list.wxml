@@ -1,0 +1,72 @@
+<!-- 隐患列表页面 -->
+<view class="container">
+  <!-- 状态筛选 -->
+  <view class="status-tabs">
+    <view 
+      class="tab-item {{currentStatus === item.value ? 'active' : ''}}"
+      wx:for="{{statusTabs}}"
+      wx:key="value"
+      bindtap="changeStatus"
+      data-status="{{item.value}}"
+    >
+      {{item.label}}
+    </view>
+  </view>
+
+  <!-- 隐患列表 -->
+  <view class="list-container">
+    <view 
+      class="hazard-card"
+      wx:for="{{list}}"
+      wx:key="id"
+      bindtap="goDetail"
+      data-id="{{item.id}}"
+    >
+      <!-- 图片 -->
+      <view class="card-image">
+        <image 
+          wx:if="{{item.images && item.images.length > 0}}"
+          src="{{item.images[0].imageUrl}}"
+          mode="aspectFill"
+        ></image>
+        <view wx:else class="no-image">无图片</view>
+      </view>
+      
+      <!-- 信息 -->
+      <view class="card-content">
+        <view class="card-header">
+          <text class="hazard-no">{{item.hazardNo}}</text>
+          <text class="status-tag {{item.statusClass}}">{{item.statusText}}</text>
+        </view>
+        
+        <text class="description text-ellipsis">{{item.description}}</text>
+        
+        <view class="card-footer">
+          <text class="reporter">上报人: {{item.reporterName}}</text>
+          <text class="time">{{item.createTimeText}}</text>
+        </view>
+      </view>
+      
+      <!-- 箭头 -->
+      <view class="card-arrow">
+        <text>></text>
+      </view>
+    </view>
+
+    <!-- 空状态 -->
+    <view class="empty" wx:if="{{!loading && list.length === 0}}">
+      <text class="empty-icon">📋</text>
+      <text class="empty-text">暂无隐患记录</text>
+    </view>
+
+    <!-- 加载中 -->
+    <view class="loading" wx:if="{{loading}}">
+      <text>加载中...</text>
+    </view>
+
+    <!-- 没有更多 -->
+    <view class="no-more" wx:if="{{!hasMore && list.length > 0}}">
+      <text>没有更多了</text>
+    </view>
+  </view>
+</view>

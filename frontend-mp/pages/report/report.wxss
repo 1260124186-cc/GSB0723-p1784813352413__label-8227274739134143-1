@@ -1,0 +1,497 @@
+/* 上报隐患页面样式 */
+
+.container {
+  min-height: 100vh;
+  background: #F5F7FA;
+  padding-bottom: 140rpx;
+}
+
+/* ==================== 区块通用样式 ==================== */
+
+.section {
+  margin: 24rpx;
+  padding: 32rpx;
+  background: #FFFFFF;
+  border-radius: 16rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.05);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.section-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #333333;
+}
+
+.section-tip {
+  font-size: 24rpx;
+  color: #999999;
+}
+
+.section-tip.required {
+  color: #FF4D4F;
+}
+
+/* ==================== 图片上传 ==================== */
+
+.image-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.image-item {
+  position: relative;
+  width: 200rpx;
+  height: 200rpx;
+  border-radius: 12rpx;
+  overflow: hidden;
+}
+
+.image-preview {
+  width: 100%;
+  height: 100%;
+}
+
+.image-loading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-size: 24rpx;
+}
+
+.image-delete {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  width: 40rpx;
+  height: 40rpx;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-size: 32rpx;
+}
+
+.image-add {
+  width: 200rpx;
+  height: 200rpx;
+  border: 2rpx dashed #E8E8E8;
+  border-radius: 12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #FAFAFA;
+}
+
+.add-icon {
+  font-size: 60rpx;
+  color: #CCCCCC;
+  line-height: 1;
+}
+
+.add-text {
+  font-size: 24rpx;
+  color: #999999;
+  margin-top: 8rpx;
+}
+
+/* ==================== AI分析 ==================== */
+
+.ai-btn {
+  width: 100%;
+  height: 88rpx;
+  background: linear-gradient(135deg, #722ED1 0%, #531DAB 100%);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 12rpx;
+  font-size: 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ai-btn[disabled] {
+  background: #E8E8E8;
+  color: #999999;
+}
+
+/* 分析中动画 */
+.ai-analyzing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40rpx 0;
+  background: linear-gradient(135deg, #F9F0FF 0%, #EFE6FF 100%);
+  border-radius: 12rpx;
+}
+
+.analyzing-animation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+}
+
+.analyzing-circle {
+  width: 20rpx;
+  height: 20rpx;
+  background: #722ED1;
+  border-radius: 50%;
+  animation: bounce 1.4s ease-in-out infinite both;
+}
+
+.analyzing-circle:nth-child(1) {
+  animation-delay: -0.32s;
+}
+
+.analyzing-circle:nth-child(2) {
+  animation-delay: -0.16s;
+}
+
+.analyzing-circle:nth-child(3) {
+  animation-delay: 0s;
+}
+
+@keyframes bounce {
+  0%, 80%, 100% {
+    transform: scale(0.6);
+    opacity: 0.5;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.analyzing-text {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #722ED1;
+  margin-bottom: 8rpx;
+}
+
+.analyzing-tip {
+  font-size: 26rpx;
+  color: #999999;
+}
+
+.ai-result {
+  margin-top: 24rpx;
+  padding: 24rpx;
+  background: #F9F0FF;
+  border-radius: 12rpx;
+}
+
+/* 分析结果标题 */
+.ai-result-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+  padding-bottom: 20rpx;
+  border-bottom: 1rpx solid #E8D4F8;
+}
+
+.ai-result-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #722ED1;
+  line-height: 40rpx;
+}
+
+.severity-tag {
+  font-size: 24rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 20rpx;
+  color: #FFFFFF;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40rpx;
+  box-sizing: border-box;
+}
+
+.severity-tag.normal {
+  background: #52C41A;
+}
+
+.severity-tag.warning {
+  background: #FAAD14;
+}
+
+.severity-tag.danger {
+  background: #FF4D4F;
+}
+
+/* 违反法规列表 */
+.ai-desc-list {
+  margin-top: 16rpx;
+}
+
+.ai-desc-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 12rpx 0;
+}
+
+.desc-index {
+  width: 40rpx;
+  height: 40rpx;
+  background: #722ED1;
+  color: #FFFFFF;
+  border-radius: 50%;
+  font-size: 24rpx;
+  flex-shrink: 0;
+  margin-right: 16rpx;
+  line-height: 40rpx;
+  text-align: center;
+}
+
+.desc-content {
+  flex: 1;
+  font-size: 28rpx;
+  color: #333333;
+  line-height: 1.6;
+}
+
+/* 隐患列表样式 */
+.ai-hazard-list {
+  margin-top: 16rpx;
+}
+
+.ai-hazard-item {
+  background: #FFFFFF;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  margin-bottom: 16rpx;
+  border-left: 6rpx solid #722ED1;
+}
+
+.ai-hazard-item:last-child {
+  margin-bottom: 0;
+}
+
+.hazard-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.hazard-index {
+  width: 40rpx;
+  height: 40rpx;
+  background: #722ED1;
+  color: #FFFFFF;
+  border-radius: 50%;
+  font-size: 24rpx;
+  flex-shrink: 0;
+  margin-right: 12rpx;
+  line-height: 40rpx;
+  text-align: center;
+}
+
+.hazard-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333333;
+}
+
+.hazard-desc {
+  font-size: 28rpx;
+  color: #666666;
+  line-height: 1.6;
+  margin-bottom: 12rpx;
+  padding-left: 52rpx;
+}
+
+.hazard-suggestion {
+  display: flex;
+  align-items: flex-start;
+  padding: 16rpx;
+  background: #F6FFED;
+  border-radius: 8rpx;
+  margin-left: 52rpx;
+}
+
+.suggestion-label {
+  font-size: 26rpx;
+  color: #52C41A;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.suggestion-text {
+  font-size: 26rpx;
+  color: #52C41A;
+  line-height: 1.5;
+}
+
+/* 安全结果样式 */
+.ai-result.safe {
+  background: #F6FFED;
+  border: 1rpx solid #B7EB8F;
+}
+
+.ai-safe-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40rpx 0;
+}
+
+.safe-icon {
+  width: 100rpx;
+  height: 100rpx;
+  background: #52C41A;
+  color: #FFFFFF;
+  border-radius: 50%;
+  font-size: 60rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20rpx;
+}
+
+.safe-title {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: #52C41A;
+  margin-bottom: 12rpx;
+}
+
+.safe-desc {
+  font-size: 28rpx;
+  color: #666666;
+}
+
+.ai-no-hazard {
+  text-align: center;
+  color: #52C41A;
+  font-size: 28rpx;
+  padding: 20rpx 0;
+}
+
+/* ==================== 法规选择 ==================== */
+
+.regulation-list {
+  max-height: 400rpx;
+  overflow-y: auto;
+}
+
+.regulation-item {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #F5F5F5;
+}
+
+.regulation-item:last-child {
+  border-bottom: none;
+}
+
+.regulation-check {
+  width: 40rpx;
+  height: 40rpx;
+  border: 2rpx solid #E8E8E8;
+  border-radius: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 16rpx;
+  color: #FFFFFF;
+  font-size: 24rpx;
+}
+
+.regulation-item.selected .regulation-check {
+  background: #1890FF;
+  border-color: #1890FF;
+}
+
+.regulation-info {
+  flex: 1;
+}
+
+.regulation-code {
+  display: block;
+  font-size: 24rpx;
+  color: #1890FF;
+}
+
+.regulation-title {
+  display: block;
+  font-size: 28rpx;
+  color: #333333;
+  margin-top: 4rpx;
+}
+
+/* ==================== 描述输入 ==================== */
+
+.description-input {
+  width: 100%;
+  height: 200rpx;
+  padding: 20rpx;
+  background: #FAFAFA;
+  border: 2rpx solid #E8E8E8;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  box-sizing: border-box;
+}
+
+.word-count {
+  display: block;
+  text-align: right;
+  font-size: 24rpx;
+  color: #999999;
+  margin-top: 8rpx;
+}
+
+/* ==================== 提交按钮 ==================== */
+
+.submit-section {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 24rpx 32rpx;
+  background: #FFFFFF;
+  box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.05);
+}
+
+.btn-primary {
+  width: 100%;
+  height: 88rpx;
+  background: linear-gradient(135deg, #1890FF 0%, #096DD9 100%);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 12rpx;
+  font-size: 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-primary[disabled] {
+  background: #E8E8E8;
+  color: #999999;
+}

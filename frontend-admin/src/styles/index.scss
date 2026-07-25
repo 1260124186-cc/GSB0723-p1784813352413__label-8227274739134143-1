@@ -1,0 +1,198 @@
+/**
+ * 全局样式文件
+ * 定义CSS变量、重置样式和通用样式
+ */
+
+// ==================== CSS变量 ====================
+:root {
+  // 主题色
+  --primary-color: #1890FF;
+  --success-color: #52C41A;
+  --warning-color: #FAAD14;
+  --danger-color: #FF4D4F;
+  
+  // 文字颜色
+  --text-primary: #333333;
+  --text-secondary: #666666;
+  --text-placeholder: #999999;
+  
+  // 背景色
+  --bg-page: #F5F7FA;
+  --bg-card: #FFFFFF;
+  --bg-hover: #F5F5F5;
+  
+  // 边框色
+  --border-color: #E8E8E8;
+  
+  // 阴影
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.08);
+  
+  // 圆角
+  --radius-small: 4px;
+  --radius-medium: 8px;
+  --radius-large: 16px;
+}
+
+// ==================== 重置样式 ====================
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  color: var(--text-primary);
+  background-color: var(--bg-page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+a {
+  color: var(--primary-color);
+  text-decoration: none;
+  
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// ==================== 通用类 ====================
+
+// 弹性布局
+.flex {
+  display: flex;
+}
+
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flex-1 {
+  flex: 1;
+}
+
+// 文字截断
+.text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// 卡片样式
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius-medium);
+  box-shadow: var(--shadow-card);
+  padding: 20px;
+}
+
+// 页面容器
+.page-container {
+  padding: 20px;
+  min-height: calc(100vh - 60px);
+}
+
+// 页面标题
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  
+  .page-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+}
+
+// 搜索栏
+.search-bar {
+  background: var(--bg-card);
+  border-radius: var(--radius-medium);
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-card);
+  
+  .el-form-item {
+    margin-bottom: 0;
+  }
+}
+
+// 表格卡片
+.table-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-medium);
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+}
+
+// 状态标签
+.status-tag {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  
+  &.pending {
+    background: #FFF7E6;
+    color: #D46B08;
+  }
+  
+  &.processing {
+    background: #E6F7FF;
+    color: #096DD9;
+  }
+  
+  &.success {
+    background: #F6FFED;
+    color: #389E0D;
+  }
+  
+  &.danger {
+    background: #FFF1F0;
+    color: #CF1322;
+  }
+}
+
+// ==================== Element Plus 样式覆盖 ====================
+
+// 自定义主题色
+.el-button--primary {
+  --el-button-bg-color: var(--primary-color);
+  --el-button-border-color: var(--primary-color);
+  --el-button-hover-bg-color: #40a9ff;
+  --el-button-hover-border-color: #40a9ff;
+}
+
+// 表格样式优化
+.el-table {
+  --el-table-border-color: var(--border-color);
+  --el-table-header-bg-color: #FAFAFA;
+  
+  th {
+    font-weight: 600 !important;
+  }
+}
+
+// 分页居中
+.el-pagination {
+  margin-top: 20px;
+  justify-content: center;
+}

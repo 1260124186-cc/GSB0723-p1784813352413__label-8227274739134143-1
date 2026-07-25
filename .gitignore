@@ -1,0 +1,82 @@
+# ==============================================
+# 隐患排查系统 Git 忽略文件
+# ==============================================
+
+# ==================== 通用 ====================
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+
+# ==================== Java/Maven (backend) ====================
+backend/target/
+backend/*.jar
+backend/*.war
+backend/*.class
+backend/.mvn/
+backend/mvnw
+backend/mvnw.cmd
+
+# Spring Boot
+backend/logs/
+backend/uploads/
+
+# ==================== Node.js/Vue (frontend-admin) ====================
+frontend-admin/node_modules/
+frontend-admin/dist/
+frontend-admin/.env.local
+frontend-admin/.env.*.local
+frontend-admin/npm-debug.log*
+frontend-admin/yarn-debug.log*
+frontend-admin/yarn-error.log*
+frontend-admin/pnpm-debug.log*
+frontend-admin/.pnpm-store/
+
+# ==================== 微信小程序 (frontend-mp) ====================
+frontend-mp/node_modules/
+frontend-mp/miniprogram_npm/
+frontend-mp/unpackage/
+frontend-mp/.hbuilderx/
+
+# ==================== Docker ====================
+docker-compose.override.yml
+.docker/
+
+# ==================== 环境配置 ====================
+.env
+.env.local
+.env.production
+*.local
+
+# ==================== 其他 ====================
+# 上传文件目录
+uploads/
+
+# 测试覆盖率报告
+coverage/
+*.lcov
+
+# 构建输出
+build/
+dist/
+out/
+
+# 密钥文件
+*.pem
+*.key
+*.p12
+*.jks

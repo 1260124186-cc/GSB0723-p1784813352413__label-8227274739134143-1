@@ -1,0 +1,50 @@
+<!-- 我的页面 -->
+<view class="container">
+  <!-- 用户信息 -->
+  <view class="user-section">
+    <view class="user-card" bindtap="{{!userInfo ? 'handleLogin' : ''}}">
+      <image 
+        class="avatar" 
+        src="{{userInfo.avatar && userInfo.avatar.length > 0 ? userInfo.avatar : '/images/default-avatar.png'}}" 
+        mode="aspectFill"
+        bindtap="handleAvatarTap"
+      ></image>
+      <view class="user-info" bindtap="handleAvatarTap">
+        <text class="nickname">{{userInfo.nickname || '未登录'}}</text>
+        <text class="level" wx:if="{{userInfo}}">{{userInfo.levelDesc}}</text>
+        <text class="login-tip" wx:if="{{!userInfo}}">点击登录</text>
+      </view>
+      <button 
+        wx:if="{{!userInfo}}"
+        class="login-btn"
+        bindtap="handleLogin"
+      >点击登录</button>
+    </view>
+  </view>
+
+  <!-- 菜单列表 -->
+  <view class="menu-section">
+    <view class="menu-item" bindtap="goHazardList">
+      <view class="menu-icon">📋</view>
+      <text class="menu-text">我的隐患</text>
+      <view class="menu-arrow">></view>
+    </view>
+    
+    <view class="menu-item" bindtap="contactService">
+      <view class="menu-icon">📞</view>
+      <text class="menu-text">联系管理员</text>
+      <view class="menu-arrow">></view>
+    </view>
+    
+    <view class="menu-item" bindtap="showAbout">
+      <view class="menu-icon">ℹ️</view>
+      <text class="menu-text">关于系统</text>
+      <view class="menu-arrow">></view>
+    </view>
+  </view>
+
+  <!-- 版本信息 -->
+  <view class="version">
+    <text>隐患排查系统 v1.0.0</text>
+  </view>
+</view>

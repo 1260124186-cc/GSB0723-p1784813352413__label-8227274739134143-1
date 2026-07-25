@@ -1,0 +1,155 @@
+<!-- 上报隐患页面 -->
+<view class="container">
+  <!-- 步骤1: 上传图片 -->
+  <view class="section">
+    <view class="section-header">
+      <text class="section-title">1. 上传隐患图片</text>
+      <text class="section-tip">最多9张</text>
+    </view>
+    
+    <view class="image-grid">
+      <!-- 已上传的图片 -->
+      <view class="image-item" wx:for="{{images}}" wx:key="index">
+        <image 
+          class="image-preview" 
+          src="{{item.path}}" 
+          mode="aspectFill"
+          bindtap="previewImage"
+          data-index="{{index}}"
+        ></image>
+        <!-- 上传中蒙层 -->
+        <view class="image-loading" wx:if="{{item.uploading}}">
+          <text>上传中...</text>
+        </view>
+        <!-- 删除按钮 -->
+        <view class="image-delete" catchtap="deleteImage" data-index="{{index}}">×</view>
+      </view>
+      
+      <!-- 添加按钮 -->
+      <view class="image-add" bindtap="chooseImage" wx:if="{{images.length < 9}}">
+        <text class="add-icon">+</text>
+        <text class="add-text">添加图片</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 步骤2: AI分析 -->
+  <view class="section">
+    <view class="section-header">
+      <text class="section-title">2. AI智能分析</text>
+      <text class="section-tip" wx:if="{{images.length > 1}}">将分析{{images.length}}张图片</text>
+    </view>
+    
+    <!-- 分析中状态 -->
+    <view class="ai-analyzing" wx:if="{{analyzing}}">
+      <view class="analyzing-animation">
+        <view class="analyzing-circle"></view>
+        <view class="analyzing-circle"></view>
+        <view class="analyzing-circle"></view>
+      </view>
+      <text class="analyzing-text">AI分析中 ({{currentAnalyzingIndex}}/{{totalAnalyzingCount}})</text>
+      <text class="analyzing-tip">正在识别图片中的安全隐患...</text>
+    </view>
+    
+    <!-- 分析按钮 -->
+    <button 
+      wx:else
+      class="ai-btn" 
+      bindtap="startAiAnalysis"
+      disabled="{{images.length === 0}}"
+    >
+      开始AI分析
+    </button>
+
+    <!-- AI分析结果 -->
+    <view class="ai-result {{parsedAnalysis.hasHazard ? '' : 'safe'}}" wx:if="{{parsedAnalysis}}">
+      <!-- 有隐患时显示 -->
+      <view wx:if="{{parsedAnalysis.hasHazard}}">
+        <view class="ai-result-header">
+          <text class="ai-result-title">分析结果</text>
+          <text class="severity-tag {{parsedAnalysis.severity === 'high' ? 'danger' : parsedAnalysis.severity === 'medium' ? 'warning' : 'normal'}}">{{parsedAnalysis.severityText}}</text>
+        </view>
+        <!-- 隐患列表 -->
+        <view class="ai-hazard-list">
+          <view class="ai-hazard-item" wx:for="{{parsedAnalysis.hazardList}}" wx:key="index">
+            <view class="hazard-header">
+              <text class="hazard-index">{{item.index}}</text>
+              <text class="hazard-title">{{item.title}}</text>
+            </view>
+            <view class="hazard-desc" wx:if="{{item.description}}">
+              <text>{{item.description}}</text>
+            </view>
+            <view class="hazard-suggestion" wx:if="{{item.suggestion}}">
+              <text class="suggestion-label">整改建议：</text>
+              <text class="suggestion-text">{{item.suggestion}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+      
+      <!-- 无隐患时显示安全标识 -->
+      <view wx:else class="ai-safe-result">
+        <view class="safe-icon">✓</view>
+        <text class="safe-title">安全</text>
+        <text class="safe-desc">未检测到明显安全隐患</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 步骤3: 选择违反法规 -->
+  <view class="section">
+    <view class="section-header">
+      <text class="section-title">3. 选择违反法规</text>
+      <text class="section-tip">可多选</text>
+    </view>
+    
+    <view class="regulation-list" wx:if="{{regulations.length > 0}}">
+      <view 
+        class="regulation-item {{item.selected ? 'selected' : ''}}"
+        wx:for="{{regulations}}"
+        wx:key="id"
+        bindtap="toggleRegulation"
+        data-id="{{item.id}}"
+      >
+        <view class="regulation-check">
+          <text wx:if="{{item.selected}}">✓</text>
+        </view>
+        <view class="regulation-info">
+          <text class="regulation-code">{{item.code}}</text>
+          <text class="regulation-title">{{item.title}}</text>
+        </view>
+      </view>
+    </view>
+    <view class="regulation-empty" wx:else>
+      <text>暂无法规数据，请稍后重试</text>
+    </view>
+  </view>
+
+  <!-- 步骤4: 填写描述 -->
+  <view class="section">
+    <view class="section-header">
+      <text class="section-title">4. 隐患描述</text>
+      <text class="section-tip required">*必填</text>
+    </view>
+    
+    <textarea 
+      class="description-input"
+      placeholder="请详细描述隐患情况、位置等信息..."
+      value="{{description}}"
+      bindinput="inputDescription"
+      maxlength="500"
+    ></textarea>
+    <text class="word-count">{{description.length}}/500</text>
+  </view>
+
+  <!-- 提交按钮 -->
+  <view class="submit-section">
+    <button 
+      class="btn-primary" 
+      bindtap="submit"
+      disabled="{{submitting}}"
+    >
+      {{submitting ? '提交中...' : '提交隐患'}}
+    </button>
+  </view>
+</view>

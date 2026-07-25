@@ -1,0 +1,85 @@
+# ==============================================
+# 隐患排查系统 Docker Compose 配置
+# 使用方法: docker-compose up --build -d
+# ==============================================
+
+version: '3.8'
+
+services:
+  # MySQL 数据库服务
+  mysql:
+    image: mysql:8.0
+    container_name: hazard-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: hazard123456
+      MYSQL_DATABASE: hazard_inspection
+      TZ: Asia/Shanghai
+      LANG: C.UTF-8
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./backend/sql/init_all.sql:/docker-entrypoint-initdb.d/02-init-data.sql:ro
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --init-connect=SET NAMES utf8mb4
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-phazard123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - hazard-network
+
+  # 后端服务 (Spring Boot)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hazard-backend
+    restart: always
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hazard_inspection?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hazard123456
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - upload_data:/app/uploads
+    networks:
+      - hazard-network
+
+  # 管理后台前端 (Vue3 + Nginx)
+  frontend-admin:
+    build:
+      context: ./frontend-admin
+      dockerfile: Dockerfile
+    container_name: hazard-frontend-admin
+    restart: always
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+    networks:
+      - hazard-network
+
+# 数据卷
+volumes:
+  mysql_data:
+    driver: local
+  upload_data:
+    driver: local
+
+# 网络
+networks:
+  hazard-network:
+    driver: bridge

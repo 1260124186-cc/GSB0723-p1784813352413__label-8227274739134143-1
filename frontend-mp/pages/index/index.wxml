@@ -1,0 +1,75 @@
+<!-- 首页 -->
+<view class="container">
+  <!-- 顶部用户信息 -->
+  <view class="header">
+    <view class="user-info">
+      <image class="avatar" src="{{userInfo.avatar && userInfo.avatar.length > 0 ? userInfo.avatar : '/images/default-avatar.png'}}" mode="aspectFill"></image>
+      <view class="user-detail">
+        <text class="nickname">{{userInfo.nickname || '未登录'}}</text>
+        <text class="level">{{userInfo.levelDesc || ''}}</text>
+      </view>
+    </view>
+    <view class="header-bg"></view>
+  </view>
+
+  <!-- 统计卡片 -->
+  <view class="stats-card">
+    <view class="stat-item" bindtap="goList" data-status="">
+      <text class="stat-value">{{stats.totalCount}}</text>
+      <text class="stat-label">全部隐患</text>
+    </view>
+    <view class="stat-item" bindtap="goList" data-status="0">
+      <text class="stat-value text-warning">{{stats.pendingCount}}</text>
+      <text class="stat-label">待处理</text>
+    </view>
+    <view class="stat-item" bindtap="goList" data-status="1">
+      <text class="stat-value text-primary">{{stats.processingCount}}</text>
+      <text class="stat-label">处理中</text>
+    </view>
+    <view class="stat-item" bindtap="goList" data-status="5">
+      <text class="stat-value text-success">{{stats.closedCount}}</text>
+      <text class="stat-label">已闭环</text>
+    </view>
+  </view>
+
+  <!-- 功能入口 -->
+  <view class="function-section">
+    <view class="section-title">快捷操作</view>
+    <view class="function-grid">
+      <view class="function-item" bindtap="goReport">
+        <view class="function-icon report">
+          <text class="iconfont">📷</text>
+        </view>
+        <text class="function-name">上报隐患</text>
+        <text class="function-desc">拍照识别安全隐患</text>
+      </view>
+      
+      <view class="function-item" bindtap="goList">
+        <view class="function-icon list">
+          <text class="iconfont">📋</text>
+        </view>
+        <text class="function-name">我的隐患</text>
+        <text class="function-desc">查看处理进度</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 安全提示 -->
+  <view class="tips-section">
+    <view class="section-title">安全提示</view>
+    <view class="tips-card">
+      <view class="tip-item">
+        <text class="tip-icon">⚠️</text>
+        <text class="tip-text">发现隐患,立即上报,安全生产人人有责</text>
+      </view>
+      <view class="tip-item">
+        <text class="tip-icon">🔒</text>
+        <text class="tip-text">作业前检查设备状态,确保安全防护到位</text>
+      </view>
+      <view class="tip-item">
+        <text class="tip-icon">🔥</text>
+        <text class="tip-text">消防通道禁止堆放杂物,保持畅通</text>
+      </view>
+    </view>
+  </view>
+</view>

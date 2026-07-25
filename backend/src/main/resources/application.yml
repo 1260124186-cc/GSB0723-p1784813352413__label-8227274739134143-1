@@ -1,0 +1,142 @@
+# =====================================================
+# 隐患排查系统 - Spring Boot 配置文件
+# =====================================================
+# 配置优先级: 环境变量 > 命令行参数 > application.yml
+# Docker部署时通过环境变量覆盖敏感配置
+# =====================================================
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: hazard-inspection
+  
+  # 数据源配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/hazard_inspection?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:123456}
+    # 连接池配置
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      pool-name: HazardHikariPool
+  
+  # 文件上传配置
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 20MB
+  
+  # JSON序列化配置
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+
+# Actuator 健康检查配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.hazard.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# JWT 配置
+jwt:
+  secret: ${JWT_SECRET:HazardInspectionSystem2024SecretKeyForJWTTokenGenerationAndValidation}
+  expiration: ${JWT_EXPIRATION:604800}  # 7天（秒）
+  prefix: "Bearer "
+  header: Authorization
+  refresh-threshold: 86400  # 1天内自动刷新
+  allow-multi-login: true
+
+# 微信小程序配置
+wechat:
+  app-id: ${WECHAT_APPID:your_app_id}
+  app-secret: ${WECHAT_APPSECRET:your_app_secret}
+  subscribe-template-id: ${WECHAT_TEMPLATE_ID:your_template_id}
+  # Mock模式开关（默认开启，方便本地测试，生产环境请关闭）
+  mock-enabled: ${WECHAT_MOCK_ENABLED:true}
+  token-url: https://api.weixin.qq.com/cgi-bin/token
+  code2-session-url: https://api.weixin.qq.com/sns/jscode2session
+  subscribe-message-url: https://api.weixin.qq.com/cgi-bin/message/subscribe/send
+
+# AI 服务配置
+ai:
+  base-url: ${AI_BASE_URL:https://www.dmxapi.cn/v1}
+  api-key: ${AI_API_KEY:sk-j1R7Dz9J5lLR9eNLG8zQ53Nae19zk6LOMGwZZyAq8lupV5A7}
+  model: ${AI_MODEL:gemini-3-pro-preview}
+  timeout: 60
+  max-retries: 3
+
+# 文件上传配置
+file:
+  upload-path: ${FILE_UPLOAD_PATH:./uploads}
+  access-prefix: ${FILE_ACCESS_PREFIX:/uploads}
+  base-url: ${FILE_BASE_URL:http://localhost:8080}
+  max-file-size: 10485760  # 10MB
+  enable-compression: true
+  compress-max-width: 1920
+  compress-max-height: 1080
+  compress-quality: 0.8
+  generate-thumbnail: true
+  thumbnail-width: 200
+  thumbnail-height: 200
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.hazard: DEBUG
+    com.hazard.mapper: DEBUG
+    org.springframework.web: INFO
+    org.springframework.security: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId}] %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId}] %logger{36} - %msg%n"
+  file:
+    name: logs/hazard-inspection.log
+    max-size: 100MB
+    max-history: 30
+
+# 业务配置
+hazard:
+  # 最大推送层级
+  max-level: 5
+  # 隐患编号前缀
+  number-prefix: HD
+  # 状态流转配置
+  status-flow:
+    # 是否允许跳级推送
+    allow-skip-level: false
+    # 是否需要指派整改人
+    require-assignee: true
+    # 复查通过后是否直接闭环
+    auto-close-after-review: false

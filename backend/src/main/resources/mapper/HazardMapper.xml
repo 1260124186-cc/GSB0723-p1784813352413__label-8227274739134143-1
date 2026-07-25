@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hazard.mapper.HazardMapper">
+    
+    <!-- 隐患VO结果映射 -->
+    <resultMap id="HazardVOResultMap" type="com.hazard.vo.HazardVO">
+        <id property="id" column="id"/>
+        <result property="hazardNo" column="hazard_no"/>
+        <result property="reporterId" column="reporter_id"/>
+        <result property="reporterName" column="reporter_name"/>
+        <result property="reporterLevel" column="reporter_level"/>
+        <result property="description" column="description"/>
+        <result property="aiAnalysis" column="ai_analysis"/>
+        <result property="status" column="status"/>
+        <result property="currentLevel" column="current_level"/>
+        <result property="assigneeId" column="assignee_id"/>
+        <result property="assigneeName" column="assignee_name"/>
+        <result property="rectifyDesc" column="rectify_desc"/>
+        <result property="rectifyTime" column="rectify_time"/>
+        <result property="rectifyUserId" column="rectify_user_id"/>
+        <result property="rectifyUserName" column="rectify_user_name"/>
+        <result property="reviewUserId" column="review_user_id"/>
+        <result property="reviewUserName" column="review_user_name"/>
+        <result property="reviewTime" column="review_time"/>
+        <result property="acceptUserId" column="accept_user_id"/>
+        <result property="acceptUserName" column="accept_user_name"/>
+        <result property="acceptTime" column="accept_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <!-- 关联的图片列表 -->
+        <collection property="images" ofType="com.hazard.entity.HazardImage">
+            <id property="id" column="image_id"/>
+            <result property="hazardId" column="id"/>
+            <result property="imageUrl" column="image_url"/>
+            <result property="type" column="image_type"/>
+            <result property="createTime" column="image_create_time"/>
+        </collection>
+        <!-- 关联的法规列表 -->
+        <collection property="regulations" ofType="com.hazard.entity.Regulation">
+            <id property="id" column="reg_id"/>
+            <result property="code" column="reg_code"/>
+            <result property="title" column="reg_title"/>
+            <result property="content" column="reg_content"/>
+            <result property="category" column="reg_category"/>
+        </collection>
+    </resultMap>
+    
+    <!-- 基础查询SQL片段 -->
+    <sql id="baseSelect">
+        SELECT 
+            h.id, h.hazard_no, h.reporter_id, h.description, h.ai_analysis,
+            h.status, h.current_level, h.assignee_id,
+            h.rectify_desc, h.rectify_time, h.rectify_user_id,
+            h.review_user_id, h.review_time,
+            h.accept_user_id, h.accept_time,
+            h.create_time, h.update_time,
+            -- 上报人信息
+            reporter.nickname AS reporter_name,
+            reporter.level AS reporter_level,
+            -- 处理人信息
+            assignee.nickname AS assignee_name,
+            -- 整改人信息
+            rectifier.nickname AS rectify_user_name,
+            -- 复查人信息
+            reviewer.nickname AS review_user_name,
+            -- 验收人信息
+            accepter.nickname AS accept_user_name
+        FROM t_hazard h
+        LEFT JOIN t_user reporter ON h.reporter_id = reporter.id
+        LEFT JOIN t_user assignee ON h.assignee_id = assignee.id
+        LEFT JOIN t_user rectifier ON h.rectify_user_id = rectifier.id
+        LEFT JOIN t_user reviewer ON h.review_user_id = reviewer.id
+        LEFT JOIN t_user accepter ON h.accept_user_id = accepter.id
+    </sql>
+    
+    <!-- 分页查询隐患列表 -->
+    <select id="selectHazardPage" resultType="com.hazard.vo.HazardVO">
+        <include refid="baseSelect"/>
+        <where>
+            <if test="status != null">
+                AND h.status = #{status}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    h.hazard_no LIKE CONCAT('%', #{keyword}, '%')
+                    OR h.description LIKE CONCAT('%', #{keyword}, '%')
+                    OR reporter.nickname LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY h.create_time DESC
+    </select>
+    
+    <!-- 查询隐患详情 -->
+    <select id="selectHazardDetail" resultMap="HazardVOResultMap">
+        SELECT 
+            h.id, h.hazard_no, h.reporter_id, h.description, h.ai_analysis,
+            h.status, h.current_level, h.assignee_id,
+            h.rectify_desc, h.rectify_time, h.rectify_user_id,
+            h.review_user_id, h.review_time,
+            h.accept_user_id, h.accept_time,
+            h.create_time, h.update_time,
+            -- 用户信息
+            reporter.nickname AS reporter_name,
+            reporter.level AS reporter_level,
+            assignee.nickname AS assignee_name,
+            rectifier.nickname AS rectify_user_name,
+            reviewer.nickname AS review_user_name,
+            accepter.nickname AS accept_user_name,
+            -- 图片信息
+            img.id AS image_id,
+            img.image_url,
+            img.type AS image_type,
+            img.create_time AS image_create_time,
+            -- 法规信息
+            reg.id AS reg_id,
+            reg.code AS reg_code,
+            reg.title AS reg_title,
+            reg.content AS reg_content,
+            reg.category AS reg_category
+        FROM t_hazard h
+        LEFT JOIN t_user reporter ON h.reporter_id = reporter.id
+        LEFT JOIN t_user assignee ON h.assignee_id = assignee.id
+        LEFT JOIN t_user rectifier ON h.rectify_user_id = rectifier.id
+        LEFT JOIN t_user reviewer ON h.review_user_id = reviewer.id
+        LEFT JOIN t_user accepter ON h.accept_user_id = accepter.id
+        LEFT JOIN t_hazard_image img ON h.id = img.hazard_id
+        LEFT JOIN t_hazard_regulation hr ON h.id = hr.hazard_id
+        LEFT JOIN t_regulation reg ON hr.regulation_id = reg.id
+        WHERE h.id = #{hazardId}
+    </select>
+    
+    <!-- 查询用户相关的隐患 -->
+    <select id="selectUserHazards" resultType="com.hazard.vo.HazardVO">
+        <include refid="baseSelect"/>
+        WHERE (
+            h.reporter_id = #{userId}
+            OR h.assignee_id = #{userId}
+            OR h.rectify_user_id = #{userId}
+            OR h.review_user_id = #{userId}
+            OR h.accept_user_id = #{userId}
+            OR (h.current_level = (SELECT level FROM t_user WHERE id = #{userId}) AND h.status IN (0, 1))
+        )
+        <if test="status != null">
+            AND h.status = #{status}
+        </if>
+        ORDER BY h.create_time DESC
+    </select>
+    
+    <!-- 查询隐患列表（不分页，用于导出） -->
+    <select id="selectHazardList" resultType="com.hazard.vo.HazardVO">
+        <include refid="baseSelect"/>
+        <where>
+            <if test="status != null">
+                AND h.status = #{status}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    h.hazard_no LIKE CONCAT('%', #{keyword}, '%')
+                    OR h.description LIKE CONCAT('%', #{keyword}, '%')
+                    OR reporter.nickname LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY h.create_time DESC
+    </select>
+    
+</mapper>
