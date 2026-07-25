@@ -255,3 +255,39 @@
   font-size: 26rpx;
   color: #999999;
 }
+
+/* ==================== 停工窗口标签 ==================== */
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 10rpx;
+}
+
+.tag {
+  display: inline-block;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
+.tag-window {
+  background: #E6F7FF;
+  color: #1890ff;
+}
+
+.tag-risk {
+  background: #FFF1F0;
+  color: #FF4D4F;
+}
+
+.tag-track {
+  background: #FFF7E6;
+  color: #FA8C16;
+}
+
+.tag-overdue {
+  background: #FF4D4F;
+  color: #fff;
+}

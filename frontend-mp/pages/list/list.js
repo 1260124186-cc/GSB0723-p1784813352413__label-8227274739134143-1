@@ -17,6 +17,7 @@ Page({
       { label: '全部', value: null },
       { label: '待处理', value: 0 },
       { label: '处理中', value: 1 },
+      { label: '待复核', value: 7 },
       { label: '已闭环', value: 5 }
     ],
     // 当前选中的状态
@@ -54,7 +55,7 @@ Page({
     // 检查登录状态
     const hasToken = app.globalData.token && app.globalData.userInfo;
     console.log('[list.onShow] hasToken:', hasToken);
-    
+
     if (hasToken) {
       console.log('[list.onShow] 已登录，加载数据');
       this.setData({ isLoggedIn: true });
@@ -90,7 +91,7 @@ Page({
           app.login().then(() => {
             wx.hideLoading();
             wx.showToast({ title: '登录成功', icon: 'success' });
-            this.setData({ 
+            this.setData({
               isLoggedIn: true,
               current: 1,
               list: [],
@@ -99,9 +100,9 @@ Page({
             this.loadData();
           }).catch(err => {
             wx.hideLoading();
-            wx.showToast({ 
-              title: typeof err === 'string' ? err : '登录失败', 
-              icon: 'none' 
+            wx.showToast({
+              title: typeof err === 'string' ? err : '登录失败',
+              icon: 'none'
             });
             // 登录失败，跳回首页
             wx.switchTab({ url: '/pages/index/index' });
@@ -140,7 +141,7 @@ Page({
       await this.checkAndLoad();
       return;
     }
-    
+
     const status = e.currentTarget.dataset.status;
     this.setData({
       currentStatus: status,
@@ -170,7 +171,7 @@ Page({
       }
 
       const res = await get('/hazard/list', params, false);
-      
+
       const newList = (res.records || []).map(item => ({
         ...item,
         statusText: getStatusText(item.status),

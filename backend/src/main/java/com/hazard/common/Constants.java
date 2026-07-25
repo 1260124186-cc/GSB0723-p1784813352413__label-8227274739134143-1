@@ -60,6 +60,8 @@ public final class Constants {
         public static final int LEVEL_4 = 4;
         public static final int LEVEL_5 = 5;
         public static final int MAX_LEVEL = 5;
+        /** 班组长(含)以上, 用于"手工放宽整改时限"权限校验 */
+        public static final int LEVEL_LEADER = LEVEL_2;
         private UserLevel() {}
 
         public static String getLevelName(int level) {
@@ -86,6 +88,9 @@ public final class Constants {
         public static final int REVIEWING = 3;
         public static final int ACCEPTING = 4;
         public static final int CLOSED = 5;
+        public static final int REJECTED = 6;
+        /** 停工高风险: 整改后等待复核 */
+        public static final int RECHECKING = 7;
         private HazardStatus() {}
 
         public static String getStatusName(int status) {
@@ -96,6 +101,8 @@ public final class Constants {
                 case REVIEWING -> "待复查";
                 case ACCEPTING -> "待验收";
                 case CLOSED -> "已闭环";
+                case REJECTED -> "已驳回";
+                case RECHECKING -> "待复核";
                 default -> "未知";
             };
         }
@@ -108,12 +115,14 @@ public final class Constants {
                 case REVIEWING -> "status-reviewing";
                 case ACCEPTING -> "status-accepting";
                 case CLOSED -> "status-closed";
+                case REJECTED -> "status-rejected";
+                case RECHECKING -> "status-rechecking";
                 default -> "status-unknown";
             };
         }
 
         public static boolean isValid(int status) {
-            return status >= PENDING && status <= CLOSED;
+            return status >= PENDING && status <= RECHECKING;
         }
     }
 
@@ -123,12 +132,18 @@ public final class Constants {
     public static final class ImageType {
         public static final int REPORT = 1;
         public static final int RECTIFY = 2;
+        /** 停工窗口: 整改前对比图 */
+        public static final int RECTIFY_BEFORE = 3;
+        /** 停工窗口: 整改后对比图 */
+        public static final int RECTIFY_AFTER = 4;
         private ImageType() {}
 
         public static String getTypeName(int type) {
             return switch (type) {
                 case REPORT -> "上报图片";
                 case RECTIFY -> "整改图片";
+                case RECTIFY_BEFORE -> "整改前图片";
+                case RECTIFY_AFTER -> "整改后图片";
                 default -> "未知";
             };
         }
@@ -147,6 +162,12 @@ public final class Constants {
         public static final String CLOSE = "close";
         public static final String VIEW = "view";
         public static final String EXPORT = "export";
+        /** 停工窗口: 高风险复核 */
+        public static final String RECHECK = "recheck";
+        /** 停工窗口: 跟进合并 */
+        public static final String FOLLOWUP = "followup";
+        /** 停工窗口: 重点跟踪标记 */
+        public static final String KEY_TRACK = "keytrack";
         private LogAction() {}
 
         public static String getActionName(String action) {
@@ -160,9 +181,101 @@ public final class Constants {
                 case CLOSE -> "关闭";
                 case VIEW -> "查看";
                 case EXPORT -> "导出";
+                case RECHECK -> "复核";
+                case FOLLOWUP -> "跟进合并";
+                case KEY_TRACK -> "重点跟踪";
                 default -> action;
             };
         }
+    }
+
+    // ==================== 停工窗口相关 ====================
+
+    /**
+     * 停工装置简称
+     */
+    public static final class ShutdownDevice {
+        public static final String YLQ1 = "YLQ1";
+        public static final String YLQ2 = "YLQ2";
+        public static final String FCT = "FCT";
+        public static final String GY = "GY";
+        private ShutdownDevice() {}
+
+        public static String getDeviceName(String code) {
+            return switch (code) {
+                case YLQ1 -> "乙烯裂解一区";
+                case YLQ2 -> "乙烯裂解二区";
+                case FCT -> "芳烃抽提";
+                case GY -> "公用工程";
+                default -> code;
+            };
+        }
+    }
+
+    /**
+     * 停工窗口隐患分类(4类)
+     */
+    public static final class ShutdownCategory {
+        /** 动火作业隔离不到位 */
+        public static final String HOT_WORK = "HOT_WORK";
+        /** 临时用电不规范 */
+        public static final String TEMP_ELEC = "TEMP_ELEC";
+        /** 盲板抽堵标识不一致 */
+        public static final String BLIND_PLATE = "BLIND_PLATE";
+        /** 受限空间监护缺失 */
+        public static final String CONFINED_SPACE = "CONFINED_SPACE";
+        private ShutdownCategory() {}
+
+        public static String getCategoryName(String code) {
+            return switch (code) {
+                case HOT_WORK -> "动火作业隔离不到位";
+                case TEMP_ELEC -> "临时用电不规范";
+                case BLIND_PLATE -> "盲板抽堵标识不一致";
+                case CONFINED_SPACE -> "受限空间监护缺失";
+                default -> code;
+            };
+        }
+
+        /** 默认按高风险处理的分类(在甲类区域时) */
+        public static boolean isHighRiskByDefaultInClassA(String code) {
+            return HOT_WORK.equals(code) || TEMP_ELEC.equals(code);
+        }
+
+        /** 连续两次复查不过升级高风险的分类 */
+        public static boolean isEscalateOnDoubleReviewFail(String code) {
+            return BLIND_PLATE.equals(code) || CONFINED_SPACE.equals(code);
+        }
+    }
+
+    /**
+     * 区域等级
+     */
+    public static final class AreaLevel {
+        public static final String A = "甲";
+        public static final String B = "乙";
+        public static final String C = "丙";
+        private AreaLevel() {}
+
+        /** 默认整改时限(小时), null 表示按特殊规则(如公用工程夜班) */
+        public static Integer defaultDeadlineHours(String level) {
+            return switch (level) {
+                case A -> 4;
+                case B -> 8;
+                case C -> 24;
+                default -> null;
+            };
+        }
+    }
+
+    /**
+     * 停工窗口复核状态
+     */
+    public static final class RecheckStatus {
+        public static final int NONE = 0;
+        public static final int PENDING = 1;
+        public static final int PASSED = 2;
+        public static final int FAILED = 3;
+        private RecheckStatus() {}
     }
 
     /**

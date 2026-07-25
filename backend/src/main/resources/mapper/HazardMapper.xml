@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hazard.mapper.HazardMapper">
-    
+
     <!-- 隐患VO结果映射 -->
     <resultMap id="HazardVOResultMap" type="com.hazard.vo.HazardVO">
         <id property="id" column="id"/>
@@ -22,11 +22,42 @@
         <result property="reviewUserId" column="review_user_id"/>
         <result property="reviewUserName" column="review_user_name"/>
         <result property="reviewTime" column="review_time"/>
+        <result property="reviewResult" column="review_result"/>
+        <result property="reviewRemark" column="review_remark"/>
         <result property="acceptUserId" column="accept_user_id"/>
         <result property="acceptUserName" column="accept_user_name"/>
         <result property="acceptTime" column="accept_time"/>
+        <result property="acceptResult" column="accept_result"/>
+        <result property="acceptRemark" column="accept_remark"/>
+        <result property="factoryArea" column="factory_area"/>
+        <result property="hazardType" column="hazard_type"/>
+        <result property="severity" column="severity"/>
+        <result property="closeDuration" column="close_duration"/>
+        <result property="approvalStatus" column="approval_status"/>
+        <result property="approvalLevel" column="approval_level"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
+        <!-- 停工窗口字段 -->
+        <result property="shutdownFlag" column="shutdown_flag"/>
+        <result property="windowNo" column="window_no"/>
+        <result property="deviceCode" column="device_code"/>
+        <result property="areaLevel" column="area_level"/>
+        <result property="checkPoint" column="check_point"/>
+        <result property="shutdownCategory" column="shutdown_category"/>
+        <result property="highRisk" column="high_risk"/>
+        <result property="keyTrack" column="key_track"/>
+        <result property="parentHazardId" column="parent_hazard_id"/>
+        <result property="rectifyDeadline" column="rectify_deadline"/>
+        <result property="manualDeadline" column="manual_deadline"/>
+        <result property="isOverdue" column="is_overdue"/>
+        <result property="recheckStatus" column="recheck_status"/>
+        <result property="recheckUserId" column="recheck_user_id"/>
+        <result property="recheckUserName" column="recheck_user_name"/>
+        <result property="recheckTime" column="recheck_time"/>
+        <result property="recheckRemark" column="recheck_remark"/>
+        <result property="recheckFailCount" column="recheck_fail_count"/>
+        <result property="lastRecheckFailTime" column="last_recheck_fail_time"/>
+        <result property="reviewFailCount" column="review_fail_count"/>
         <!-- 关联的图片列表 -->
         <collection property="images" ofType="com.hazard.entity.HazardImage">
             <id property="id" column="image_id"/>
@@ -44,16 +75,25 @@
             <result property="category" column="reg_category"/>
         </collection>
     </resultMap>
-    
+
     <!-- 基础查询SQL片段 -->
     <sql id="baseSelect">
-        SELECT 
+        SELECT
             h.id, h.hazard_no, h.reporter_id, h.description, h.ai_analysis,
             h.status, h.current_level, h.assignee_id,
+            h.factory_area, h.hazard_type, h.severity, h.approval_status, h.approval_level,
+            h.close_duration,
             h.rectify_desc, h.rectify_time, h.rectify_user_id,
-            h.review_user_id, h.review_time,
-            h.accept_user_id, h.accept_time,
+            h.review_user_id, h.review_time, h.review_result, h.review_remark,
+            h.accept_user_id, h.accept_time, h.accept_result, h.accept_remark,
             h.create_time, h.update_time,
+            -- 停工窗口字段
+            h.shutdown_flag, h.window_no, h.device_code, h.area_level, h.check_point,
+            h.shutdown_category, h.high_risk, h.key_track, h.parent_hazard_id,
+            h.rectify_deadline, h.manual_deadline, h.is_overdue,
+            h.recheck_status, h.recheck_user_id, h.recheck_time, h.recheck_remark,
+            h.recheck_fail_count, h.last_recheck_fail_time,
+            h.review_fail_count,
             -- 上报人信息
             reporter.nickname AS reporter_name,
             reporter.level AS reporter_level,
@@ -64,55 +104,108 @@
             -- 复查人信息
             reviewer.nickname AS review_user_name,
             -- 验收人信息
-            accepter.nickname AS accept_user_name
+            accepter.nickname AS accept_user_name,
+            -- 复核人信息
+            rechecker.nickname AS recheck_user_name
         FROM t_hazard h
         LEFT JOIN t_user reporter ON h.reporter_id = reporter.id
         LEFT JOIN t_user assignee ON h.assignee_id = assignee.id
         LEFT JOIN t_user rectifier ON h.rectify_user_id = rectifier.id
         LEFT JOIN t_user reviewer ON h.review_user_id = reviewer.id
         LEFT JOIN t_user accepter ON h.accept_user_id = accepter.id
+        LEFT JOIN t_user rechecker ON h.recheck_user_id = rechecker.id
     </sql>
-    
+
+    <!-- 通用筛选条件(停工窗口维度) -->
+    <sql id="shutdownFilters">
+        <if test="q != null">
+            <if test="q.status != null">
+                AND h.status = #{q.status}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (
+                    h.hazard_no LIKE CONCAT('%', #{q.keyword}, '%')
+                    OR h.description LIKE CONCAT('%', #{q.keyword}, '%')
+                    OR reporter.nickname LIKE CONCAT('%', #{q.keyword}, '%')
+                )
+            </if>
+            <if test="q.shutdownOnly != null and q.shutdownOnly == 1">
+                AND h.shutdown_flag = 1
+            </if>
+            <if test="q.windowNo != null and q.windowNo != ''">
+                AND h.window_no = #{q.windowNo}
+            </if>
+            <if test="q.deviceCode != null and q.deviceCode != ''">
+                AND h.device_code = #{q.deviceCode}
+            </if>
+            <if test="q.areaLevel != null and q.areaLevel != ''">
+                AND h.area_level = #{q.areaLevel}
+            </if>
+            <if test="q.keyTrack != null">
+                AND h.key_track = #{q.keyTrack}
+            </if>
+            <if test="q.highRisk != null">
+                AND h.high_risk = #{q.highRisk}
+            </if>
+            <if test="q.overdue != null">
+                <choose>
+                    <when test="q.overdue == 1">
+                        AND h.is_overdue = 1
+                    </when>
+                    <otherwise>
+                        AND (h.is_overdue = 0 OR h.is_overdue IS NULL)
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="q.shutdownCategory != null and q.shutdownCategory != ''">
+                AND h.shutdown_category = #{q.shutdownCategory}
+            </if>
+            <if test="q.startDate != null">
+                AND h.create_time &gt;= #{q.startDate}
+            </if>
+            <if test="q.endDate != null">
+                AND h.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+            </if>
+        </if>
+    </sql>
+
     <!-- 分页查询隐患列表 -->
     <select id="selectHazardPage" resultType="com.hazard.vo.HazardVO">
         <include refid="baseSelect"/>
         <where>
-            <if test="status != null">
-                AND h.status = #{status}
-            </if>
-            <if test="keyword != null and keyword != ''">
-                AND (
-                    h.hazard_no LIKE CONCAT('%', #{keyword}, '%')
-                    OR h.description LIKE CONCAT('%', #{keyword}, '%')
-                    OR reporter.nickname LIKE CONCAT('%', #{keyword}, '%')
-                )
-            </if>
+            <include refid="shutdownFilters"/>
         </where>
         ORDER BY h.create_time DESC
     </select>
-    
+
     <!-- 查询隐患详情 -->
     <select id="selectHazardDetail" resultMap="HazardVOResultMap">
-        SELECT 
+        SELECT
             h.id, h.hazard_no, h.reporter_id, h.description, h.ai_analysis,
             h.status, h.current_level, h.assignee_id,
+            h.factory_area, h.hazard_type, h.severity, h.approval_status, h.approval_level,
+            h.close_duration,
             h.rectify_desc, h.rectify_time, h.rectify_user_id,
-            h.review_user_id, h.review_time,
-            h.accept_user_id, h.accept_time,
+            h.review_user_id, h.review_time, h.review_result, h.review_remark,
+            h.accept_user_id, h.accept_time, h.accept_result, h.accept_remark,
             h.create_time, h.update_time,
-            -- 用户信息
+            h.shutdown_flag, h.window_no, h.device_code, h.area_level, h.check_point,
+            h.shutdown_category, h.high_risk, h.key_track, h.parent_hazard_id,
+            h.rectify_deadline, h.manual_deadline, h.is_overdue,
+            h.recheck_status, h.recheck_user_id, h.recheck_time, h.recheck_remark,
+            h.recheck_fail_count, h.last_recheck_fail_time,
+            h.review_fail_count,
             reporter.nickname AS reporter_name,
             reporter.level AS reporter_level,
             assignee.nickname AS assignee_name,
             rectifier.nickname AS rectify_user_name,
             reviewer.nickname AS review_user_name,
             accepter.nickname AS accept_user_name,
-            -- 图片信息
+            rechecker.nickname AS recheck_user_name,
             img.id AS image_id,
             img.image_url,
             img.type AS image_type,
             img.create_time AS image_create_time,
-            -- 法规信息
             reg.id AS reg_id,
             reg.code AS reg_code,
             reg.title AS reg_title,
@@ -124,13 +217,14 @@
         LEFT JOIN t_user rectifier ON h.rectify_user_id = rectifier.id
         LEFT JOIN t_user reviewer ON h.review_user_id = reviewer.id
         LEFT JOIN t_user accepter ON h.accept_user_id = accepter.id
+        LEFT JOIN t_user rechecker ON h.recheck_user_id = rechecker.id
         LEFT JOIN t_hazard_image img ON h.id = img.hazard_id
         LEFT JOIN t_hazard_regulation hr ON h.id = hr.hazard_id
         LEFT JOIN t_regulation reg ON hr.regulation_id = reg.id
         WHERE h.id = #{hazardId}
     </select>
-    
-    <!-- 查询用户相关的隐患 -->
+
+    <!-- 查询用户相关的隐患列表 -->
     <select id="selectUserHazards" resultType="com.hazard.vo.HazardVO">
         <include refid="baseSelect"/>
         WHERE (
@@ -139,30 +233,92 @@
             OR h.rectify_user_id = #{userId}
             OR h.review_user_id = #{userId}
             OR h.accept_user_id = #{userId}
+            OR h.recheck_user_id = #{userId}
             OR (h.current_level = (SELECT level FROM t_user WHERE id = #{userId}) AND h.status IN (0, 1))
+            OR (h.status = 7 AND (SELECT level FROM t_user WHERE id = #{userId}) >= 2)
         )
         <if test="status != null">
             AND h.status = #{status}
         </if>
         ORDER BY h.create_time DESC
     </select>
-    
+
     <!-- 查询隐患列表（不分页，用于导出） -->
     <select id="selectHazardList" resultType="com.hazard.vo.HazardVO">
         <include refid="baseSelect"/>
         <where>
-            <if test="status != null">
-                AND h.status = #{status}
-            </if>
-            <if test="keyword != null and keyword != ''">
-                AND (
-                    h.hazard_no LIKE CONCAT('%', #{keyword}, '%')
-                    OR h.description LIKE CONCAT('%', #{keyword}, '%')
-                    OR reporter.nickname LIKE CONCAT('%', #{keyword}, '%')
-                )
-            </if>
+            <include refid="shutdownFilters"/>
         </where>
         ORDER BY h.create_time DESC
     </select>
-    
+
+    <!-- ==================== 停工窗口统计 ==================== -->
+
+    <select id="selectShutdownStatistics" resultType="com.hazard.vo.ShutdownStatisticsVO">
+        SELECT
+            COUNT(*) AS total,
+            SUM(CASE WHEN h.status = 2 THEN 1 ELSE 0 END) AS rectifying,
+            SUM(CASE WHEN h.status = 7 THEN 1 ELSE 0 END) AS rechecking,
+            SUM(CASE WHEN h.status = 3 THEN 1 ELSE 0 END) AS reviewing,
+            SUM(CASE WHEN h.status = 4 THEN 1 ELSE 0 END) AS accepting,
+            SUM(CASE WHEN h.status = 5 THEN 1 ELSE 0 END) AS closed,
+            SUM(CASE WHEN h.is_overdue = 1 THEN 1 ELSE 0 END) AS overdue,
+            SUM(CASE WHEN h.key_track = 1 THEN 1 ELSE 0 END) AS keyTrack,
+            SUM(CASE WHEN h.high_risk = 1 THEN 1 ELSE 0 END) AS highRisk
+        FROM t_hazard h
+        WHERE h.shutdown_flag = 1
+        AND h.parent_hazard_id = 0
+        <if test="windowNo != null and windowNo != ''">
+            AND h.window_no = #{windowNo}
+        </if>
+    </select>
+
+    <select id="selectShutdownByCategory" resultType="com.hazard.vo.ShutdownStatisticsVO$CategoryCount">
+        SELECT
+            h.shutdown_category AS code,
+            COUNT(*) AS count,
+            SUM(CASE WHEN h.is_overdue = 1 THEN 1 ELSE 0 END) AS overdue,
+            SUM(CASE WHEN h.key_track = 1 THEN 1 ELSE 0 END) AS keyTrack
+        FROM t_hazard h
+        WHERE h.shutdown_flag = 1
+        AND h.parent_hazard_id = 0
+        AND h.shutdown_category IS NOT NULL
+        <if test="windowNo != null and windowNo != ''">
+            AND h.window_no = #{windowNo}
+        </if>
+        GROUP BY h.shutdown_category
+    </select>
+
+    <select id="selectShutdownByAreaLevel" resultType="com.hazard.vo.ShutdownStatisticsVO$CategoryCount">
+        SELECT
+            h.area_level AS code,
+            COUNT(*) AS count,
+            SUM(CASE WHEN h.is_overdue = 1 THEN 1 ELSE 0 END) AS overdue,
+            SUM(CASE WHEN h.key_track = 1 THEN 1 ELSE 0 END) AS keyTrack
+        FROM t_hazard h
+        WHERE h.shutdown_flag = 1
+        AND h.parent_hazard_id = 0
+        AND h.area_level IS NOT NULL
+        <if test="windowNo != null and windowNo != ''">
+            AND h.window_no = #{windowNo}
+        </if>
+        GROUP BY h.area_level
+    </select>
+
+    <select id="selectShutdownByDevice" resultType="com.hazard.vo.ShutdownStatisticsVO$CategoryCount">
+        SELECT
+            h.device_code AS code,
+            COUNT(*) AS count,
+            SUM(CASE WHEN h.is_overdue = 1 THEN 1 ELSE 0 END) AS overdue,
+            SUM(CASE WHEN h.key_track = 1 THEN 1 ELSE 0 END) AS keyTrack
+        FROM t_hazard h
+        WHERE h.shutdown_flag = 1
+        AND h.parent_hazard_id = 0
+        AND h.device_code IS NOT NULL
+        <if test="windowNo != null and windowNo != ''">
+            AND h.window_no = #{windowNo}
+        </if>
+        GROUP BY h.device_code
+    </select>
+
 </mapper>

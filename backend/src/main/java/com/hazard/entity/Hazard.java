@@ -178,4 +178,66 @@ public class Hazard implements Serializable {
      */
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
+
+    // ==================== 停工窗口联动闭环扩展字段 ====================
+
+    /** 是否停工窗口隐患(0否 1是) */
+    private Integer shutdownFlag;
+
+    /** 停工窗口编号 JG-装置简称-YYYYMMDD-NN */
+    private String windowNo;
+
+    /** 装置简称(YLQ1/YLQ2/FCT/GY) */
+    private String deviceCode;
+
+    /** 区域等级(甲/乙/丙) */
+    private String areaLevel;
+
+    /** 检查点位 */
+    private String checkPoint;
+
+    /** 停工隐患分类(HOT_WORK/TEMP_ELEC/BLIND_PLATE/CONFINED_SPACE) */
+    private String shutdownCategory;
+
+    /** 是否高风险(0否 1是) */
+    private Integer highRisk;
+
+    /** 是否重点跟踪(0否 1是) */
+    private Integer keyTrack;
+
+    /** 主记录ID(0表示自身是主记录) */
+    private Long parentHazardId;
+
+    /** 合并键=window_no+日期+装置+点位+分类 */
+    private String mergeKey;
+
+    /** 整改时限 */
+    private LocalDateTime rectifyDeadline;
+
+    /** 整改时限是否手工指定(0自动 1手工) */
+    private Integer manualDeadline;
+
+    /** 是否逾期(0否 1是) */
+    private Integer isOverdue;
+
+    /** 复核状态(0无需 1待复核 2通过 3不通过) */
+    private Integer recheckStatus;
+
+    /** 复核人ID */
+    private Long recheckUserId;
+
+    /** 复核时间 */
+    private LocalDateTime recheckTime;
+
+    /** 复核备注/不通过原因 */
+    private String recheckRemark;
+
+    /** 48小时内复核不通过累计次数 */
+    private Integer recheckFailCount;
+
+    /** 最近一次复核不通过时间 */
+    private LocalDateTime lastRecheckFailTime;
+
+    /** 停工复查(非高风险复查阶段)连续不通过次数, 盲板/受限空间连续两次复查不过升级高风险 */
+    private Integer reviewFailCount;
 }
